@@ -20,7 +20,8 @@
 | RTSP 一直重連 | source 是否穩定、網路是否可達；log 中 `IngestionWorker-N 結束（原因：錯誤）` 的原因（`open_failed` / `read_failed` / `stalled`，stall 會寫明視窗內收到幾張）；低 fps 來源是否低於 `EDGE_INGESTION_STALL_MIN_FRAMES / EDGE_INGESTION_STALL_SECONDS`；`/status` 的 `ingest-worker` 燈號與 `ingest` 的 `reconnects`、`read_failures` |
 | RTSP 啟動時報「找不到 ffmpeg 執行檔」 | image 內是否安裝 ffmpeg / ffprobe；暫時可設定 `EDGE_RTSP_DECODER=opencv` |
 | log 出現 `ffprobe 無法取得畫面尺寸` | 來源是否可連線；或直接設定 `EDGE_RTSP_WIDTH` / `EDGE_RTSP_HEIGHT` 省略探測 |
-| `ffmpeg` decoder 的 CPU 比 `opencv` 高 | 多核心機器上 ffmpeg 預設的多執行緒解碼同步成本較高；可試 `EDGE_RTSP_FFMPEG_INPUT_ARGS="-threads 2"`，並確認 capture fps 不下降 |
+| `ffmpeg` decoder 的 CPU 比 `opencv` 高 | 解碼執行緒數由 `EDGE_RTSP_FFMPEG_THREADS` 決定（預設 `2`，`0` 為 ffmpeg 依核心數自動決定）；設成 `0` 或較大的值時，多核心機器上的同步成本較高，可調回 `2`，並確認 capture fps 不下降 |
+| capture fps（`/status` 中 `ingest-worker` 的 `rate_per_s`）低於攝影機 fps | 高解析度或高 fps 的來源用 2 條解碼執行緒可能跟不上；調高 `EDGE_RTSP_FFMPEG_THREADS`（例如 `4`）後重啟，再確認 capture fps 等於攝影機 fps |
 | log 出現「無法停止，列為卡住的 worker」或 `ingestion fatal` | 解碼函式庫卡住且 timeout 沒有生效；卡住的 worker 達到 `EDGE_INGESTION_MAX_STUCK_WORKERS` 後判斷為 `ingest_workers_stuck`：正常模式結束程式（代碼 70）由 systemd／k8s 重啟；**觀察模式與關閉模式不會結束，`/healthz` 維持 200、只有 `/readyz` 變 503，需要手動重啟**（見 [HEALTH.md](HEALTH.md#ingestion-fatal)）。可用 `py-spy dump --pid <pid>` 查看卡在哪個呼叫 |
 | 串流沒有輸出 | `EDGE_STREAMING_ENABLED`、`EDGE_STREAMING_URL`、MediaMTX 是否啟動、`EDGE_STREAMING_STRATEGY` 是否為 `cpu` |
 | `readyz` 變成 false 但 `healthz` 正常 | 核心 runtime 是否完成啟動、近期是否仍有工作進度、是否 stopping 或 runtime backoff |

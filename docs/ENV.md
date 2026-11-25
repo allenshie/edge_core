@@ -33,7 +33,8 @@
 | `EDGE_RTSP_DECODER` | `ffmpeg` | `ffmpeg`：以 ffmpeg 子程序解碼，停止時可以直接 kill，不會留下卡住的 worker；`opencv`：使用 `cv2.VideoCapture`（備援，例如 image 內沒有 ffmpeg 時）。兩者解出的畫面逐位元相同。 |
 | `EDGE_RTSP_TRANSPORT` | `tcp` | `tcp` 或 `udp`（僅 `ffmpeg` decoder）。 |
 | `EDGE_RTSP_FFMPEG_BIN` | `ffmpeg` | ffmpeg 執行檔；ffprobe 取同一個目錄下的執行檔。啟動時找不到會直接報錯。 |
-| `EDGE_RTSP_FFMPEG_INPUT_ARGS` | *(空)* | 額外的 ffmpeg 輸入參數，插在 `-i` 之前，例如 `-threads 2` 限制解碼執行緒數（多核心機器上可明顯降低 CPU，但高解析度時要確認 capture fps 跟得上），或之後的硬體解碼參數。 |
+| `EDGE_RTSP_FFMPEG_THREADS` | `2` | ffmpeg 的解碼執行緒數（`-threads`），只用於 `ffmpeg` decoder；`0` 表示由 ffmpeg 自動決定。預設 2 的原因：自動決定時依核心數開十幾條執行緒，解碼的記憶體約加倍（32 執行緒的主機上約 1.2 GB，設 2 時約 600 MB），輸出也會延後約「執行緒數 − 1」張畫面。高解析度或高 fps 的來源跟不上時調高（例如 `4`），並確認 capture fps 等於攝影機 fps。不是 0 以上的整數時，啟動時直接報錯。 |
+| `EDGE_RTSP_FFMPEG_INPUT_ARGS` | *(空)* | 額外的 ffmpeg 輸入參數，插在 `-i` 之前，例如硬體解碼參數。放在 `EDGE_RTSP_FFMPEG_THREADS` 之後，同一個參數以這裡為準。 |
 | `EDGE_FILE_PATH` | *(未設定)* | `file` 模式影片路徑。 |
 | `EDGE_FILE_LOOP` | `1` | 影片結束後是否重播。 |
 | `EDGE_FILE_FPS` | *(未設定)* | `file` 模式目標 FPS。 |

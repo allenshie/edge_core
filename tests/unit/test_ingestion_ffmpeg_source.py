@@ -136,6 +136,92 @@ def test_non_rtsp_command_skips_rtsp_options() -> None:
     assert "-vf" in cmd
 
 
+def _command(**kwargs) -> list[str]:
+    return build_ffmpeg_command(binary="ffmpeg", url="rtsp://cam/stream", width=4, height=2, version=(5, 1), **kwargs)
+
+
+def test_threads_option_goes_after_rtsp_args_and_before_input() -> None:
+    cmd = _command(threads=2)
+
+    assert cmd.count("-threads") == 1
+    index = cmd.index("-threads")
+    assert cmd[index + 1] == "2"
+    assert cmd.index("-timeout") < index < cmd.index("-i")
+
+
+def test_threads_zero_leaves_ffmpeg_default() -> None:
+    assert "-threads" not in _command(threads=0)
+    assert "-threads" not in _command()  # 函式本身的預設不改變既有呼叫的結果
+
+
+def test_input_args_threads_come_after_and_win() -> None:
+    cmd = _command(threads=2, input_args=["-threads", "4"])
+
+    positions = [i for i, arg in enumerate(cmd) if arg == "-threads"]
+    assert [cmd[i + 1] for i in positions] == ["2", "4"]  # ffmpeg 採用後面的值
+    assert positions[-1] < cmd.index("-i")
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_rtsp_config_threads_default_to_two(monkeypatch, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv("EDGE_RTSP_FFMPEG_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("EDGE_RTSP_FFMPEG_THREADS", value)
+
+    assert RtspConfig().ffmpeg_threads == "2"
+
+
+@pytest.mark.parametrize(("value", "expected"), [(None, 2), ("0", 0), (" 4 ", 4)])
+def test_engine_passes_threads_from_env_to_source(monkeypatch, tmp_path, value: str | None, expected: int) -> None:
+    if value is None:
+        monkeypatch.delenv("EDGE_RTSP_FFMPEG_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("EDGE_RTSP_FFMPEG_THREADS", value)
+    rtsp = RtspConfig(url="rtsp://cam/stream", decoder="ffmpeg", ffmpeg_bin=_fake_ffmpeg(tmp_path, mode="ok", frames=1))
+    context = SimpleNamespace(config=SimpleNamespace(ingestion=IngestionConfig(mode="rtsp", rtsp=rtsp)))
+    engine = RtspIngestionEngine(context)
+
+    engine._validate_config(rtsp)
+    source = engine._build_source(rtsp)
+
+    assert isinstance(source, FfmpegFrameSource)
+    assert source._threads == expected
+
+
+@pytest.mark.parametrize("value", ["abc", "-1", "2.5"])
+def test_invalid_threads_fail_validation(tmp_path, value: str) -> None:
+    rtsp = RtspConfig(
+        url="rtsp://cam/stream",
+        decoder="ffmpeg",
+        ffmpeg_bin=_fake_ffmpeg(tmp_path, mode="ok", frames=1),
+        ffmpeg_threads=value,
+    )
+    engine = RtspIngestionEngine(SimpleNamespace(config=SimpleNamespace(ingestion=IngestionConfig(mode="rtsp", rtsp=rtsp))))
+
+    with pytest.raises(TaskError, match="EDGE_RTSP_FFMPEG_THREADS") as excinfo:
+        engine._validate_config(rtsp)
+    assert value in str(excinfo.value)
+
+
+def test_opencv_decoder_ignores_threads() -> None:
+    rtsp = RtspConfig(url="rtsp://cam/stream", decoder="opencv", ffmpeg_threads="abc")
+    engine = RtspIngestionEngine(SimpleNamespace(config=SimpleNamespace(ingestion=IngestionConfig(mode="rtsp", rtsp=rtsp))))
+
+    engine._validate_config(rtsp)
+
+
+def test_threads_option_logged_on_open(tmp_path, caplog) -> None:
+    caplog.set_level("INFO", logger=ffmpeg_module.__name__)
+    for threads, label in ((2, "threads=2"), (0, "threads=auto")):
+        source = FfmpegFrameSource(
+            "rtsp://cam/stream", binary=_fake_ffmpeg(tmp_path, mode="ok", frames=1), width=4, height=2, threads=threads
+        )
+        source.open()
+        source.close()
+        assert label in caplog.text
+
+
 def test_source_reads_frames_then_end_of_stream(tmp_path) -> None:
     source = FfmpegFrameSource("rtsp://cam/stream", binary=_fake_ffmpeg(tmp_path, mode="ok", frames=3), width=4, height=2)
     source.open()
@@ -247,9 +333,10 @@ def test_supervisor_replaces_hung_ffmpeg_without_stuck_workers(tmp_path) -> None
 
 
 @pytest.mark.skipif(not (HAS_FFMPEG and VIDEO.exists()), reason="ffmpeg or test video not available")
-def test_real_ffmpeg_frames_are_identical_to_opencv() -> None:
-    # 色彩轉換與幀序都要和 OpenCV 一致，模型看到的畫面才不會因為換解碼方式而改變。
-    ffmpeg_source = FfmpegFrameSource(str(VIDEO))
+@pytest.mark.parametrize("threads", [0, 2])
+def test_real_ffmpeg_frames_are_identical_to_opencv(threads: int) -> None:
+    # 色彩轉換與幀序都要和 OpenCV 一致，模型看到的畫面才不會因為換解碼方式或解碼執行緒數而改變。
+    ffmpeg_source = FfmpegFrameSource(str(VIDEO), threads=threads)
     opencv_source = OpenCvFileSource(VIDEO, loop=False)
     ffmpeg_source.open()
     opencv_source.open()

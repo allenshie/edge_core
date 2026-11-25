@@ -126,6 +126,8 @@ class RtspConfig:
     decoder: str = field(default_factory=lambda: (os.environ.get("EDGE_RTSP_DECODER", "ffmpeg") or "ffmpeg").strip().lower())
     transport: str = field(default_factory=lambda: (os.environ.get("EDGE_RTSP_TRANSPORT", "tcp") or "tcp").strip().lower())
     ffmpeg_bin: str = field(default_factory=lambda: os.environ.get("EDGE_RTSP_FFMPEG_BIN", "ffmpeg") or "ffmpeg")
+    # 保留字串，由 RTSP engine 在 decoder 為 ffmpeg 時檢查（0 表示由 ffmpeg 自動決定）。
+    ffmpeg_threads: str = field(default_factory=lambda: (os.environ.get("EDGE_RTSP_FFMPEG_THREADS") or "").strip() or "2")
     ffmpeg_input_args: str = field(default_factory=lambda: os.environ.get("EDGE_RTSP_FFMPEG_INPUT_ARGS", ""))
 
 

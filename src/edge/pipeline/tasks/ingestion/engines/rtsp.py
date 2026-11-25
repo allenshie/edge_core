@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import shlex
 import shutil
 
@@ -15,6 +16,14 @@ from .base import BaseIngestionEngine
 LOGGER = logging.getLogger(__name__)
 
 DECODERS = ("ffmpeg", "opencv")
+_NON_NEGATIVE_INT = re.compile(r"[0-9]+")
+
+
+def parse_ffmpeg_threads(value: str) -> int:
+    text = value.strip()
+    if not _NON_NEGATIVE_INT.fullmatch(text):
+        raise TaskError(f"EDGE_RTSP_FFMPEG_THREADS 必須是 0 以上的整數：{value}")
+    return int(text)
 
 
 class RtspIngestionEngine(BaseIngestionEngine):
@@ -27,6 +36,8 @@ class RtspIngestionEngine(BaseIngestionEngine):
     def _validate_config(self, config: RtspConfig) -> None:
         if config.decoder not in DECODERS:
             raise TaskError(f"不支援的 EDGE_RTSP_DECODER：{config.decoder}（可用：{', '.join(DECODERS)}）")
+        if config.decoder == "ffmpeg":
+            parse_ffmpeg_threads(config.ffmpeg_threads)
         if config.decoder == "ffmpeg" and shutil.which(config.ffmpeg_bin) is None:
             raise TaskError(f"找不到 ffmpeg 執行檔：{config.ffmpeg_bin}；可設定 EDGE_RTSP_DECODER=opencv 改用 OpenCV")
 
@@ -41,6 +52,7 @@ class RtspIngestionEngine(BaseIngestionEngine):
                 read_timeout_seconds=self._worker_config.read_timeout_seconds,
                 width=config.frame_width,
                 height=config.frame_height,
+                threads=parse_ffmpeg_threads(config.ffmpeg_threads),
                 input_args=shlex.split(config.ffmpeg_input_args),
             )
         properties: dict[int, float] = {}

@@ -64,6 +64,7 @@ def build_ffmpeg_command(
     version: FfmpegVersion | None,
     transport: str = "tcp",
     socket_timeout_seconds: float = 15.0,
+    threads: int = 0,
     input_args: Sequence[str] = (),
 ) -> list[str]:
     # 解碼結果要和 OpenCV 逐位元相同：
@@ -71,6 +72,7 @@ def build_ffmpeg_command(
     # - passthrough：不依時間戳記補幀或丟幀（預設 CFR 會重複第一張）。
     # - in_color_matrix=bt601：OpenCV 一律以 BT.601 轉 BGR，模型一直看到的就是這個色彩。
     # - 一律縮放到固定尺寸：來源中途改解析度時，pipe 上的位元組仍對得上，不會錯位成破圖。
+    # -threads 放在 input_args 之前：同一個參數出現兩次時 ffmpeg 採用後面的值，input_args 可以覆寫；0 不指定，由 ffmpeg 自動決定。
     passthrough = ["-fps_mode", "passthrough"] if _at_least(version, (5, 1)) else ["-vsync", "passthrough"]
     return [
         binary,
@@ -79,6 +81,7 @@ def build_ffmpeg_command(
         "error",
         "-nostdin",
         *_rtsp_input_args(url, transport, socket_timeout_seconds, version),
+        *(["-threads", str(threads)] if threads > 0 else []),
         *input_args,
         "-i",
         url,
@@ -145,6 +148,7 @@ class FfmpegFrameSource(FrameSource):
         read_timeout_seconds: float = 15.0,
         width: int | None = None,
         height: int | None = None,
+        threads: int = 0,
         input_args: Sequence[str] = (),
     ) -> None:
         super().__init__()
@@ -154,6 +158,7 @@ class FfmpegFrameSource(FrameSource):
         self._open_timeout_seconds = open_timeout_seconds
         self._read_timeout_seconds = read_timeout_seconds
         self._size = (width, height) if width and height else None
+        self._threads = threads
         self._input_args = list(input_args)
         self._process: subprocess.Popen | None = None
         self._stderr_tail: deque[str] = deque(maxlen=_STDERR_TAIL_LINES)
@@ -177,6 +182,7 @@ class FfmpegFrameSource(FrameSource):
             version=version,
             transport=self._transport,
             socket_timeout_seconds=self._read_timeout_seconds,
+            threads=self._threads,
             input_args=self._input_args,
         )
         try:
@@ -190,7 +196,13 @@ class FfmpegFrameSource(FrameSource):
             target=self._drain_stderr, args=(self._process,), name="FfmpegIngestionStderr", daemon=True
         )
         self._stderr_thread.start()
-        LOGGER.info("ffmpeg ingestion started pid=%s size=%dx%d", self._process.pid, width, height)
+        LOGGER.info(
+            "ffmpeg ingestion started pid=%s size=%dx%d threads=%s",
+            self._process.pid,
+            width,
+            height,
+            self._threads if self._threads > 0 else "auto",
+        )
 
     def read(self) -> SourceFrame | None:
         process, shape = self._process, self._shape
