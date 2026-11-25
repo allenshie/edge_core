@@ -304,7 +304,10 @@ def test_supervisor_replaces_hung_ffmpeg_without_stuck_workers(tmp_path) -> None
         worker_stop_timeout_seconds=1.0,
         max_stuck_workers=1,
     )
-    rtsp = RtspConfig(url="rtsp://cam/stream", decoder="ffmpeg", frame_width=4, frame_height=2, reconnect_seconds=0.01)
+    # ffmpeg_bin 指向假的 ffmpeg：啟動時的執行檔檢查不依賴 PATH 上有沒有 ffmpeg。
+    rtsp = RtspConfig(
+        url="rtsp://cam/stream", decoder="ffmpeg", ffmpeg_bin=healthy, frame_width=4, frame_height=2, reconnect_seconds=0.01
+    )
     context = SimpleNamespace(config=SimpleNamespace(ingestion=IngestionConfig(mode="rtsp", rtsp=rtsp, worker=config)))
     engine = RtspIngestionEngine(context)
     binaries = iter([hung, healthy])

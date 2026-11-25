@@ -270,6 +270,7 @@ def test_supervisor_crash_flag_makes_build_source_raise(faults, monkeypatch) -> 
 def test_supervisor_crash_kills_supervisor_thread(faults, monkeypatch) -> None:
     monkeypatch.setenv("EDGE_INGEST_MODE", "rtsp")
     monkeypatch.setenv("EDGE_RTSP_URL", "rtsp://127.0.0.1:1/none")
+    monkeypatch.setenv("EDGE_RTSP_DECODER", "opencv")  # 測的是 supervisor 崩潰，與 decoder 無關；不依賴 PATH 上的 ffmpeg
     engine = FaultRtspIngestionEngine(_context(monkeypatch, faults))
     (faults / "supervisor_crash").touch()
     try:
