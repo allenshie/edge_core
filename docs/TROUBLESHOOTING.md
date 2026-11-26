@@ -16,6 +16,7 @@
 | 症狀 | 優先檢查 |
 | --- | --- |
 | `python main.py` 很快結束 | `.env` 是否存在、語法是否正確、必要變數是否缺失 |
+| log 出現 `edge.env` 的 WARNING | 啟動時的環境變數檢查，只警告、不影響啟動。每行是 `鍵: 說明`：拼錯的鍵依「最相近的是」改名；已移除的鍵直接刪除；舊名改用新名稱；布林值改成 `0`／`1`（無法辨識的值會用預設值）。規則見 [ENV.md](ENV.md#啟動時的檢查) |
 | 找不到影格 / EOF 循環 | `EDGE_INGEST_MODE`、`EDGE_FILE_PATH`、`EDGE_RTSP_URL`、camera 權限 |
 | RTSP 一直重連 | source 是否穩定、網路是否可達；log 中 `IngestionWorker-N 結束（原因：錯誤）` 的原因（`open_failed` / `read_failed` / `stalled`，stall 會寫明視窗內收到幾張）；低 fps 來源是否低於 `EDGE_INGESTION_STALL_MIN_FRAMES / EDGE_INGESTION_STALL_SECONDS`；`/status` 的 `ingest-worker` 燈號與 `ingest` 的 `reconnects`、`read_failures` |
 | RTSP 啟動時報「找不到 ffmpeg 執行檔」 | image 內是否安裝 ffmpeg / ffprobe；暫時可設定 `EDGE_RTSP_DECODER=opencv` |

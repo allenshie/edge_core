@@ -1,5 +1,35 @@
 # Changelog
 
+## 未發布（環境變數的鍵清單與啟動時檢查）
+
+### 新增
+
+- `edge/env_rules/`：程式會讀的環境變數鍵清單（型別、分類、預設、可選值、舊名對應、已移除的鍵）與檢查函式 `check_env()`、布林解析 `parse_bool()`、外部程式補鍵用的 `register()`。只用標準函式庫，`import edge.env_rules` 不會載入 `edge.config`、numpy、smart_workflow。
+- 啟動時的檢查：`main()` 在 `setup_logging()` 之後、`load_config()` 之前檢查環境變數，結果寫在 logger `edge.env`。有問題時一行 WARNING 摘要加每項一行，沒有問題時一行 INFO。**只警告，不改變啟動結果**；原本就會失敗的值照舊失敗。規則見 `docs/ENV.md`「啟動時的檢查」。
+- `docs/ENV.md`：補上 `EDGE_FORKLIFT_*`、`EDGE_MODEL_DEVICE_FALLBACK`、`OPENBLAS_NUM_THREADS`、`OMP_NUM_THREADS`，新增「舊名」「已移除」「啟動時的檢查」三節。
+
+### 布林值的行為改變（升級前請確認）
+
+`config.py` 的 9 個布林鍵、`EDGE_HEALTH_ENABLED`、`EDGE_HEALTH_EXIT_ON_FAILURE`、`EDGE_HEALTH_SERVER_ENABLED` 改用同一套規則：`1`／`true`／`yes`／`on` 為開啟，`0`／`false`／`no`／`off` 為關閉（去空白、不分大小寫）；未設定、空白與無法辨識的值用預設值，無法辨識時啟動檢查會警告。
+
+| 值 | 原本（`config.py` 的鍵） | 原本（`EDGE_HEALTH_SERVER_ENABLED`） | 現在 |
+|---|---|---|---|
+| `off`、`OFF` | 開啟 | 關閉 | 關閉 |
+| 空白（`KEY=`） | 開啟 | 開啟 | 預設值 |
+| 前後有空白（例如 ` 0`） | 開啟 | 關閉 | 依內容 |
+| 無法辨識（例如 `ture`、`enable`） | 開啟 | 開啟 | 預設值，並警告 |
+
+`EDGE_HEALTH_ENABLED`、`EDGE_HEALTH_EXIT_ON_FAILURE` 原本就是空白用預設、認得 `off`、去空白，只差無法辨識時原本是開啟；兩者預設都是開啟，所以結果不變。
+
+**要注意的情況：** 預設關閉的鍵寫成空白或無法辨識的值時，原本是開啟、現在是關閉。例如 `EDGE_HEALTH_SERVER_ENABLED=`（空白）原本會啟動 probe server，現在不會，k8s 的 probe 會失敗。升級前請確認布林鍵都寫成明確的 `0` 或 `1`。
+
+### 移除
+
+- `MqttConfig.enabled`（env `EDGE_MQTT_ENABLED`）：沒有任何程式讀取。是否使用 MQTT 由 `EDGE_EVENTS_BACKEND`、`EDGE_APP_INBOUND_BACKEND` 決定。
+- `edge/camera_registry.py`（env `SMART_WAREHOUSE_ROOT`）：沒有被任何模組 import。
+- `env/*.example` 刪除程式不再讀取的 `EDGE_MQTT_ENABLED`、`EDGE_HEALTH_STALE_THRESHOLD_SEC`。
+- `EDGE_MQTT_ENABLED`、`SMART_WAREHOUSE_ROOT`、`EDGE_HEALTH_STALE_THRESHOLD_SEC`、`EDGE_MODE_SERVER_ENABLED`、`EDGE_MODE_SERVER_PORT` 仍設定時，啟動檢查會警告「程式不再讀取，可以刪除」，不影響執行（見 `docs/ENV.md`「已移除」）。
+
 ## 未發布（健康回報，smart-workflow 0.2.0）
 
 導入 [smart-health-record](https://pypi.org/project/smart-health-record/)：各節點回報健康狀態，判斷為無法恢復時結束程式，交給 systemd 或 k8s 重啟。舊的健康程式碼（`TaskHealthReporter`、健康摘要 log、`MonitoringClient` 呼叫）已移除，改用 smart_health 的燈號與 metric。

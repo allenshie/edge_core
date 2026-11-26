@@ -9,14 +9,11 @@ import os
 from dataclasses import dataclass
 from typing import Mapping
 
-_FALSE_VALUES = {"0", "false", "no", "off"}
+from edge.env_rules import parse_bool
 
 
 def _flag(environ: Mapping[str, str], name: str, default: bool) -> bool:
-    value = environ.get(name)
-    if value is None or not value.strip():
-        return default
-    return value.strip().lower() not in _FALSE_VALUES
+    return parse_bool(environ.get(name), default)
 
 
 def _optional(environ: Mapping[str, str], name: str) -> str | None:

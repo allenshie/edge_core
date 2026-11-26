@@ -10,6 +10,8 @@
 
 這些檔案只作為模板與 CI 臨時複製來源；實際部署時請改用 runtime `env/.env.camXX`，不要直接把 example 當成長期輸入檔。
 
+**布林值的寫法：** `1`、`true`、`yes`、`on` 為開啟，`0`、`false`、`no`、`off` 為關閉（不分大小寫，前後空白不影響）。未設定或空白時用預設值；其他值也用預設值，啟動時會記警告（見[啟動時的檢查](#啟動時的檢查)）。
+
 ## 基本資訊與監控
 
 | 變數 | 預設 | 說明 |
@@ -67,10 +69,23 @@
 | `EDGE_MODEL_PATH` | `./A6_PN001_20250806_yolov12s-dec_v1.pt` | 單模型權重。 |
 | `EDGE_CONF_THRESHOLD` | `0.5` | 信心門檻。 |
 | `EDGE_MODEL_DEVICE` | *(未設定)* | `cpu` / `cuda:0` 等。 |
+| `EDGE_MODEL_DEVICE_FALLBACK` | `cpu` | 指定 `cuda` 但無法使用時（沒有 torch、沒有 GPU、index 超出範圍）的處理：`cpu` 改用 CPU 並記 WARNING；`none` 直接拋 `ValueError`；其他值記 WARNING 後不指定 device，交給模型自行決定。 |
 | `EDGE_TRACKER_CONFIG` | `trackers/bytetrack.yaml` | Ultralytics tracker 設定。 |
 | `EDGE_SCHEDULE_PATH` | `schedule.json` | phase 排程檔。 |
 | `EDGE_MODELS_CONFIG` | `configs/models.yaml` | 模型共用設定檔路徑；`YoloDetectionModel` / `YoloPoseModel` 預設從此載入設定。 |
 | `EDGE_RESOURCE_ROOT` | *(執行目錄)* | 相對路徑解析根目錄。 |
+
+### 堆高機活動判斷（ScheduledInferenceEngine）
+
+排程模式 `interval_when_idle` 的任務只在堆高機閒置時執行。閒置與否依 `EDGE_FORKLIFT_SOURCE_TASKS` 任務的偵測結果判斷。
+
+| 變數 | 預設 | 說明 |
+| --- | --- | --- |
+| `EDGE_FORKLIFT_SOURCE_TASKS` | `detect_and_track` | 用來判斷堆高機活動的任務名稱，逗號分隔。 |
+| `EDGE_FORKLIFT_CLASS_NAMES` | `forklift` | 視為堆高機的類別名稱，逗號分隔。 |
+| `EDGE_FORKLIFT_MIN_SCORE` | `0.4` | 偵測分數達到這個值才算看到堆高機。 |
+| `EDGE_FORKLIFT_ACTIVE_HOLD_SECONDS` | `10` | 最後一次看到堆高機後，這段時間內仍視為活動中。 |
+| `EDGE_FORKLIFT_IDLE_SECONDS` | *(同 `EDGE_FORKLIFT_ACTIVE_HOLD_SECONDS`)* | 最後一次看到堆高機後，超過這個秒數視為閒置。 |
 
 ## 串流輸出（StreamingTask）
 
@@ -150,7 +165,6 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | `EDGE_MQTT_AUTH_ENABLED` | `0` | 是否啟用 MQTT 帳密驗證。 |
 | `EDGE_MQTT_USERNAME` | *(未設定)* | MQTT 使用者名稱（`EDGE_MQTT_AUTH_ENABLED=1` 時必填）。 |
 | `EDGE_MQTT_PASSWORD` | *(未設定)* | MQTT 密碼（建議透過 Secret 或 env 注入）。 |
-| `EDGE_MQTT_ENABLED` | `0` | 是否啟用 MQTT 協議設定；目前只影響 broker 連線/認證參數是否生效，不再用來決定 phase / matching route backend。 |
 | `EDGE_MQTT_LOG_THROTTLE_SECONDS` | `60` | `smart_messaging_core` MQTT 警告的節流時間窗：同一種警告在窗口內只輸出第一筆，下一筆會附上略過的筆數。設為 `0` 關閉節流。 |
 
 **QoS 0 的取捨：** QoS 1 的訊息會留在 paho client 的佇列中等待 PUBACK，`smart_messaging_core` 0.1.3 起已設定 `max_queued_messages=1000`，佇列不會無限增加，但 broker 斷線或回應慢時仍會累積到上限、占用記憶體。QoS 0 在斷線時直接丟棄訊息（publish 回傳失敗），不會排隊。正式環境的舊版 edge 在 QoS 1 下一週內記憶體從 1.2GB 升到 1.8GB，改成 QoS 0 後維持 1.2GB。訂閱端的影響很小：paho 預設 `clean_session=True`，broker 本來就不會替離線的 client 保留訊息，QoS 1 只多保護連線中斷當下正在傳送的訊息。phase 這類狀態訊息建議由 App 端以 retain 發布，重連後就能拿到最新值。
@@ -202,6 +216,61 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | `EDGE_STREAMING_RECORD_ENABLED` | `0` | 是否將最終 streaming 畫面另外錄成 mp4。 |
 | `EDGE_STREAMING_RECORD_OUTPUT_DIR` | `./recordings` | 錄影輸出目錄，會自動建立。 |
 | `EDGE_STREAMING_RECORD_FILENAME_TEMPLATE` | `{camera_id}_{phase}_{start_dt:%Y%m%d_%H%M%S}.mp4` | 錄影檔名樣板，可用 `camera_id`、`phase`、`start_dt` 等欄位。 |
+
+## 執行緒（程式不讀）
+
+edge_core 不讀這兩個鍵，由函式庫讀取。外層專案的 systemd unit 與映像預設設為 `1`；列在這裡是為了讓啟動時的檢查認得它們。
+
+| 變數 | 預設 | 說明 |
+| --- | --- | --- |
+| `OPENBLAS_NUM_THREADS` | *(未設定)* | numpy 的 OpenBLAS 執行緒數。未設定時依核心數建立執行緒池，可能在每幀之間空轉、佔用數個核心。 |
+| `OMP_NUM_THREADS` | *(未設定)* | OpenMP 的執行緒數。 |
+
+## 舊名
+
+仍然讀取，但啟動時會記警告，請改用新名稱。新名稱有值時以新名稱為準；同一組的舊名都有值時，以表格中排在前面的為準。
+
+| 舊名 | 新名稱 |
+| --- | --- |
+| `LOG_LEVEL` | `EDGE_LOG_LEVEL` |
+| `MONITOR_SERVICE_NAME` | `EDGE_MONITOR_SERVICE_NAME` |
+| `EDGE_DEMO_DEFAULT` | `EDGE_MODE_DEFAULT` |
+| `EDGE_DEMO_DEFAULT_PHASE` | `EDGE_MODE_DEFAULT` |
+| `EDGE_DEMO_SCHEDULE_PATH` | `EDGE_SCHEDULE_PATH` |
+
+## 已移除
+
+程式不再讀取，設定了也沒有作用；啟動時會記警告，可以從 env 檔、ConfigMap 刪除。
+
+| 變數 | 原因 |
+| --- | --- |
+| `EDGE_MODE_SERVER_ENABLED` | 內建的 mode server 已移除（`c50bc0e`）；mode 改由整合端經 `EDGE_PHASE_*` route 更新。 |
+| `EDGE_MODE_SERVER_PORT` | 同上。 |
+| `EDGE_HEALTH_STALE_THRESHOLD_SEC` | 只給舊的健康摘要使用，隨健康摘要移除；主迴圈節點的 stale 門檻改用 `EDGE_HEALTH_STALE_AFTER_SECONDS`。 |
+| `EDGE_MQTT_ENABLED` | 沒有任何程式讀取這個設定；是否使用 MQTT 由 `EDGE_EVENTS_BACKEND`、`EDGE_APP_INBOUND_BACKEND` 決定。`MqttConfig.enabled` 欄位一併移除。 |
+| `SMART_WAREHOUSE_ROOT` | 只有 `edge/camera_registry.py` 讀取，這個模組沒有被使用，已刪除。 |
+
+## 啟動時的檢查
+
+edge 啟動時（`setup_logging()` 之後、讀取設定之前）依鍵清單 `edge/env_rules/` 檢查環境變數，結果寫在 logger `edge.env`：
+
+- 沒有問題時一行 INFO（檢查了幾個鍵）。
+- 有問題時一行 WARNING 摘要（項數），接著每項一行 WARNING，格式為 `鍵: 說明`。
+- **只警告，不擋啟動**，也不影響 `/status`、`/healthz` 與 `EDGE_HEALTH_EXIT_ON_FAILURE`。原本就會讓啟動失敗的值（例如數字轉換失敗、不支援的 backend）照舊失敗，檢查的警告會先出現在 log 裡。
+
+| 規則 | 內容 |
+| --- | --- |
+| 型別 | 整數、小數、port（1～65535）轉換失敗或超出範圍；布林值無法辨識；列舉不在可選值（`EDGE_INGEST_MODE`、`EDGE_RTSP_DECODER`、`EDGE_RTSP_TRANSPORT`、`EDGE_EVENTS_BACKEND`、`EDGE_APP_INBOUND_BACKEND`、`EDGE_STREAMING_STRATEGY`、`EDGE_LOG_LEVEL`、`EDGE_MQTT_QOS`）。空白視為未設定，不警告。 |
+| 條件必填 | `EDGE_INGEST_MODE` 為 `rtsp`（含未設定）時要有 `EDGE_RTSP_URL`，為 `file` 時要有 `EDGE_FILE_PATH`；`EDGE_EVENTS_BACKEND` 為 `mqtt`，或 `EDGE_APP_INBOUND_BACKEND` 為 `mqtt` 且 `EDGE_PHASE_ENABLED`、`EDGE_MATCHING_RESULT_ENABLED` 至少一個開啟時，要有 `EDGE_MQTT_HOST`；`EDGE_EVENTS_BACKEND=mqtt` 時要有 `EDGE_EVENTS_CHANNEL`；`EDGE_MQTT_AUTH_ENABLED` 開啟時要有帳密；`EDGE_STREAMING_ENABLED` 開啟時要有 `EDGE_STREAMING_URL`。 |
+| 靜默預設 | `EDGE_CAMERA_ID` 未設定或空白（未設定時程式會用 `cam01`）。 |
+| 佔位字串 | 值含範本的佔位寫法 `<大寫字母、數字、底線>`，例如 `<CAMERA_IP>`。 |
+| 未知鍵 | `EDGE_` 開頭但不在清單的鍵；只差一兩個字時附上最相近的現行鍵名。k8s 依 Service 名稱自動加入的連結變數（`*_SERVICE_HOST`、`*_SERVICE_PORT*`、`*_PORT_<數字>_TCP*` 等，以及值為 `tcp://…` 的 `*_PORT`）不算。其他前綴的鍵不檢查。 |
+| 舊名 | 見[舊名](#舊名)。 |
+| 已移除 | 見[已移除](#已移除)。 |
+
+**訊息不印值：** 只有整數、小數、布林、port、列舉型別的鍵會印出收到的值（方便看出打錯什麼）；佔位字串只印 `<…>` 本身。其他鍵（路徑、URL、帳密等）一律不印值，因為 URL 或密碼的其他部分可能是真的帳密。
+
+launcher 等外部程式自己讀的鍵，由它在呼叫 `edge.main.main()` 之前以 `edge.env_rules.register()` 補進清單，就不會被當成未知鍵。
 
 ## schedule.json 新格式
 

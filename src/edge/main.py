@@ -11,6 +11,7 @@ from smart_workflow import (
 )
 
 from edge.config import EdgeConfig, load_config
+from edge.env_rules import check_env, checked_keys
 from edge.pipeline import build_edge_workflow
 from edge.runtime.health_bootstrap import start_health_reporting
 from edge.runtime.health_runtime import start_health_server, stop_health_server
@@ -38,6 +39,23 @@ def setup_logging() -> None:
         stream=sys.stdout,
     )
     install_mqtt_log_throttle()
+
+
+def log_env_check(environ=None) -> None:
+    """依鍵清單檢查環境變數，只記錄 log，不改變啟動結果（規則見 docs/ENV.md「啟動時的檢查」）。"""
+    env = os.environ if environ is None else environ
+    logger = logging.getLogger("edge.env")
+    try:
+        issues = check_env(env)
+    except Exception:  # noqa: BLE001 - 檢查本身出錯也不能擋啟動
+        logger.exception("環境變數檢查失敗，略過")
+        return
+    if not issues:
+        logger.info("環境變數檢查：%d 個鍵，沒有問題", len(checked_keys(env)))
+        return
+    logger.warning("環境變數檢查：%d 項警告（不影響啟動；各鍵說明見 docs/ENV.md）", len(issues))
+    for issue in issues:
+        logger.warning("%s", issue)
 
 
 def build_context(config: EdgeConfig) -> TaskContext:
@@ -103,6 +121,7 @@ def run_daemon(config: EdgeConfig, health_settings: HealthSettings | None = None
 
 def main() -> None:
     setup_logging()
+    log_env_check()
     config = load_config()
     run_daemon(config)
 

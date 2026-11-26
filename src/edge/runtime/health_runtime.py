@@ -5,6 +5,7 @@ import os
 
 from smart_workflow import HealthServer, HealthState, ProbeConfig
 
+from edge.env_rules import parse_bool
 from edge.runtime.shutdown_summary import cleanup_record
 
 
@@ -17,10 +18,7 @@ class EdgeHealthState(HealthState):
 
 
 def is_health_enabled() -> bool:
-    value = os.getenv("EDGE_HEALTH_SERVER_ENABLED")
-    if value is None:
-        return False
-    return value.strip().lower() not in {"0", "false", "no", "off"}
+    return parse_bool(os.getenv("EDGE_HEALTH_SERVER_ENABLED"), False)
 
 
 def start_health_server(context, logger):

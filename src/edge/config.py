@@ -5,11 +5,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
-def _to_bool(value: str | None, default: bool = True) -> bool:
-    if value is None:
-        return default
-    return str(value).lower() not in {"0", "false", "no"}
+from edge.env_rules import parse_bool
 
 
 def _get_env(*names: str, default: str | None = None) -> str | None:
@@ -97,10 +93,10 @@ class ModelConfig:
 @dataclass
 class OverlayConfig:
     show_track_info: bool = field(
-        default_factory=lambda: _to_bool(os.environ.get("EDGE_VISUAL_SHOW_TRACK_INFO"), False)
+        default_factory=lambda: parse_bool(os.environ.get("EDGE_VISUAL_SHOW_TRACK_INFO"), False)
     )
     show_score_info: bool = field(
-        default_factory=lambda: _to_bool(os.environ.get("EDGE_VISUAL_SHOW_SCORE_INFO"), False)
+        default_factory=lambda: parse_bool(os.environ.get("EDGE_VISUAL_SHOW_SCORE_INFO"), False)
     )
     detection_color_bgr: tuple[int, int, int] = field(
         default_factory=lambda: _parse_bgr_triplet(os.environ.get("EDGE_VISUAL_DETECTION_COLOR"), (0, 255, 0))
@@ -139,7 +135,7 @@ class IntegrationConfig:
 
 @dataclass
 class PublishConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_PUBLISH_ENABLED"), True))
+    enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_PUBLISH_ENABLED"), True))
 
 
 @dataclass
@@ -153,13 +149,12 @@ class AppInboundMessagingConfig:
 
 @dataclass
 class MqttConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_MQTT_ENABLED"), False))
     host: str = field(default_factory=lambda: os.environ.get("EDGE_MQTT_HOST", "localhost"))
     port: int = field(default_factory=lambda: int(os.environ.get("EDGE_MQTT_PORT", "1883")))
     qos: int = field(default_factory=lambda: int(os.environ.get("EDGE_MQTT_QOS", "0")))
     client_id: str | None = field(default_factory=lambda: os.environ.get("EDGE_MQTT_CLIENT_ID"))
     keepalive: int = field(default_factory=lambda: int(os.environ.get("EDGE_MQTT_KEEPALIVE", "15")))
-    auth_enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_MQTT_AUTH_ENABLED"), False))
+    auth_enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_MQTT_AUTH_ENABLED"), False))
     username: str | None = field(default_factory=lambda: os.environ.get("EDGE_MQTT_USERNAME"))
     password: str | None = field(default_factory=lambda: os.environ.get("EDGE_MQTT_PASSWORD"))
 
@@ -172,7 +167,7 @@ class HttpMessagingConfig:
 
 @dataclass
 class PhaseMessagingConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_PHASE_ENABLED"), True))
+    enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_PHASE_ENABLED"), True))
     channel: str = field(default_factory=lambda: os.environ.get("EDGE_PHASE_CHANNEL", "integration/phase"))
     resource_name: str = field(default_factory=lambda: os.environ.get("EDGE_PHASE_RESOURCE_NAME", "edge_mode"))
 
@@ -191,7 +186,7 @@ class EdgeEventMessagingConfig:
 
 @dataclass
 class MatchingResultConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_MATCHING_RESULT_ENABLED"), False))
+    enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_MATCHING_RESULT_ENABLED"), False))
     channel: str = field(default_factory=lambda: os.environ.get("EDGE_MATCHING_RESULT_CHANNEL", "integration/matching"))
     resource_name: str = field(
         default_factory=lambda: os.environ.get("EDGE_MATCHING_RESULT_RESOURCE_NAME", "matching_result_snapshot")
@@ -201,7 +196,7 @@ class MatchingResultConfig:
 @dataclass
 class FileSourceConfig:
     path: str | None = field(default_factory=lambda: os.environ.get("EDGE_FILE_PATH"))
-    loop: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_FILE_LOOP"), True))
+    loop: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_FILE_LOOP"), True))
     drop_frames: int = field(
         default_factory=lambda: int(
             os.environ.get("EDGE_FILE_DROP_FRAMES", os.environ.get("EDGE_RTSP_DROP_FRAMES", "0"))
@@ -268,7 +263,7 @@ class IngestionConfig:
 
 @dataclass
 class StreamingConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_STREAMING_ENABLED"), False))
+    enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_STREAMING_ENABLED"), False))
     strategy: str = field(default_factory=lambda: os.environ.get("EDGE_STREAMING_STRATEGY", "cpu").strip().lower())
     url: str = field(default_factory=lambda: os.environ.get("EDGE_STREAMING_URL", "").strip())
     fps: float | None = field(
@@ -292,7 +287,7 @@ class StreamingConfig:
 
 @dataclass
 class RecordingConfig:
-    enabled: bool = field(default_factory=lambda: _to_bool(os.environ.get("EDGE_STREAMING_RECORD_ENABLED"), False))
+    enabled: bool = field(default_factory=lambda: parse_bool(os.environ.get("EDGE_STREAMING_RECORD_ENABLED"), False))
     output_dir: str = field(
         default_factory=lambda: (os.environ.get("EDGE_STREAMING_RECORD_OUTPUT_DIR", "./recordings") or "./recordings").strip()
         or "./recordings"
