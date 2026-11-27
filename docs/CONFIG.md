@@ -61,13 +61,15 @@ EDGE_MATCHING_RESULT_RESOURCE_NAME=matching_result_snapshot
 | `EDGE_PHASE_ENABLED` / `EDGE_PHASE_CHANNEL` / `EDGE_PHASE_RESOURCE_NAME` | `1` / `integration/phase` / `edge_mode` | phase 更新 route 與 resource 設定。|
 | `EDGE_EVENTS_BACKEND` / `EDGE_EVENTS_CHANNEL` | `http` / `/edge/events` | edge 事件 publish route 設定。|
 | `EDGE_MATCHING_RESULT_ENABLED` / `EDGE_MATCHING_RESULT_CHANNEL` / `EDGE_MATCHING_RESULT_RESOURCE_NAME` | `0` / `integration/matching` / `matching_result_snapshot` | matching result 訂閱與研究模式 label 設定；啟用後 `StreamingTask` 會以 `g:x, l:y` 呈現。|
+| `EDGE_MATCHING_RESULT_LOG_ENABLED` | `0` | 收到 matching result 時是否每筆都記一行 INFO；`0` 時只有第一筆記 INFO，之後記為 DEBUG。|
 | `EDGE_PUBLISH_ENABLED` | `1` | 是否啟用結果發布至外部整合端。|
 | `EDGE_STREAMING_FPS` | *(不設定)* | 串流輸出 FPS，與 ingestion 節奏分離。|
 | `EDGE_STREAMING_OUT_WIDTH` / `EDGE_STREAMING_OUT_HEIGHT` | `1280` / `720` | 串流輸出前縮放尺寸，兩者必須同時設定才會生效。|
 | `EDGE_STREAMING_RECORD_ENABLED` | `0` | 是否將最終 streaming 畫面另外錄成 mp4。|
 | `EDGE_STREAMING_RECORD_OUTPUT_DIR` | `./recordings` | 錄影輸出目錄，會自動建立。|
 | `EDGE_STREAMING_RECORD_FILENAME_TEMPLATE` | `{camera_id}_{phase}_{start_dt:%Y%m%d_%H%M%S}.mp4` | 錄影檔名樣板，可用 `camera_id`、`phase`、`start_dt` 等欄位。|
-| `EDGE_HEALTH_REPORT_INTERVAL_SEC` | `5` | 健康回報定期摘要 log 的間隔（見 [HEALTH.md](HEALTH.md#log)）。|
+| `EDGE_HEALTH_REPORT_INTERVAL_SEC` | `5` | 有節點異常或還在 `waiting` 時，健康回報定期摘要 log 的間隔；也是 publish 的 `capture_age_ms_max` 的統計區間（見 [HEALTH.md](HEALTH.md#log)）。|
+| `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` | `60` | 全部節點正常（`ok` 或 `disabled`）時定期摘要 log 的間隔；設為 `0` 或不大於 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 時，一律沿用 `EDGE_HEALTH_REPORT_INTERVAL_SEC`。|
 | `EDGE_VISUAL_SHOW_TRACK_INFO` | `0` | 控制 label 是否附加 `track_id`。|
 | `EDGE_VISUAL_SHOW_SCORE_INFO` | `0` | 控制 state label 是否附加 `score`。|
 | `EDGE_VISUAL_DETECTION_COLOR` | `0,255,0` | 偵測框與 label 背景顏色，格式為 `B,G,R`。 |
