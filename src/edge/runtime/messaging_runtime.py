@@ -15,6 +15,8 @@ from edge.messaging import (
 from edge.runtime.shutdown_summary import cleanup_record
 from edge.schema import MatchingResultPayload
 
+_MATCHING_FIRST_LOG_NOTE = "（之後的更新記為 DEBUG；EDGE_MATCHING_RESULT_LOG_ENABLED=1 時每筆都記 INFO）"
+
 
 def init_messaging_client(context, logger):
     config = context.config
@@ -89,6 +91,8 @@ def _subscribe_phase_route(context, messaging, spec) -> bool:
 def _subscribe_matching_route(context, messaging, spec) -> bool:
     result_version = 0
     camera_id = str(getattr(getattr(context.config, "camera", None), "camera_id", "unknown") or "unknown")
+    # 關閉時只有第一筆記 INFO，之後的更新記 DEBUG（matching 可能每秒更新一次）。
+    log_every = bool(getattr(getattr(context.config, "matching_result", None), "log_enabled", False))
 
     def _on_matching(payload: dict) -> None:
         nonlocal result_version
@@ -107,11 +111,18 @@ def _subscribe_matching_route(context, messaging, spec) -> bool:
             reason=None,
         )
         context.set_resource(spec.resource_name, snapshot)
-        context.logger.info(
-            "Matching result update: camera=%s matches=%s version=%s",
+        if log_every:
+            log, note = context.logger.info, ""
+        elif result_version == 1:
+            log, note = context.logger.info, _MATCHING_FIRST_LOG_NOTE
+        else:
+            log, note = context.logger.debug, ""
+        log(
+            "Matching result update: camera=%s matches=%s version=%s%s",
             camera_id,
             snapshot["matches"],
             result_version,
+            note,
         )
 
     try:

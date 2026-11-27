@@ -62,6 +62,12 @@ def _stop(item: str, kind: str, fn) -> dict[str, Any]:
                           alive_after=False, detail=f"{item} stopped")
 
 
+def _summary_ok_interval(config: Any, summary_interval: float) -> float | None:
+    """全部節點正常時的摘要間隔；0 或不大於 summary_interval 時回傳 None（沿用 summary_interval）。"""
+    value = float(getattr(config, "health_summary_interval_seconds", 60.0) or 0.0)
+    return value if value > summary_interval else None
+
+
 def start_health_reporting(context: TaskContext, settings: HealthSettings) -> HealthBootstrap:
     """依設定建立 HealthMonitor、StatusServer 與 HealthRuntime，並放進 context.health。"""
     bootstrap = HealthBootstrap(settings=settings)
@@ -88,6 +94,7 @@ def start_health_reporting(context: TaskContext, settings: HealthSettings) -> He
         monitor,
         loop_timeout_s=settings.loop_timeout_s,
         summary_interval_s=summary_interval,
+        summary_ok_interval_s=_summary_ok_interval(context.config, summary_interval),
         exit_on_unrecoverable=settings.exit_on_failure,
         exit_fn=lambda code: _exit_process(code),
     )

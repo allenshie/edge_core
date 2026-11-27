@@ -191,6 +191,10 @@ class MatchingResultConfig:
     resource_name: str = field(
         default_factory=lambda: os.environ.get("EDGE_MATCHING_RESULT_RESOURCE_NAME", "matching_result_snapshot")
     )
+    # 關閉時只有第一筆 matching result 記 INFO，之後記 DEBUG；開啟時每筆都記 INFO。
+    log_enabled: bool = field(
+        default_factory=lambda: parse_bool(os.environ.get("EDGE_MATCHING_RESULT_LOG_ENABLED"), False)
+    )
 
 
 @dataclass
@@ -324,6 +328,10 @@ class EdgeConfig:
     retry_backoff: float = field(default_factory=lambda: float(os.environ.get("EDGE_RETRY_BACKOFF", "5")))
     health_report_interval_seconds: float = field(
         default_factory=lambda: float(os.environ.get("EDGE_HEALTH_REPORT_INTERVAL_SEC", "5"))
+    )
+    # 全部節點正常時健康摘要的間隔；0 或不大於 health_report_interval_seconds 時沿用後者。
+    health_summary_interval_seconds: float = field(
+        default_factory=lambda: float(os.environ.get("EDGE_HEALTH_SUMMARY_INTERVAL_SEC", "60"))
     )
     monitor_endpoint: str | None = field(default_factory=lambda: os.environ.get("MONITOR_ENDPOINT"))
     monitor_service_name: str | None = field(

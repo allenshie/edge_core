@@ -1,5 +1,22 @@
 # Changelog
 
+## 未發布（減少 log 噪音，smart-workflow 0.2.1）
+
+### 依賴
+
+- smart-workflow 改為 `3d211114c594b55b4f919c6a772cdddf0d98761a`（tag `v0.2.1`）。其他套件不變。
+
+### 新增
+
+- `EDGE_MATCHING_RESULT_LOG_ENABLED`（預設 `0`）：收到 matching result 時是否每筆都記 INFO，見 `docs/ENV.md`「Messaging Routes」。
+- `EDGE_HEALTH_SUMMARY_INTERVAL_SEC`（預設 `60`）：全部節點正常時定期健康摘要的間隔，傳給 smart-workflow 的 `HealthRuntime(summary_ok_interval_s=...)`。`0` 或不大於 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 時沿用 `EDGE_HEALTH_REPORT_INTERVAL_SEC`。見 `docs/ENV.md`「smart_health 回報」。
+
+### 行為改變
+
+- **matching result 的 log 預設只記第一筆：** 原本每收到一筆就記一行 INFO（matching 每秒更新時約每秒一行）。現在第一筆記 INFO，訊息後面附上「之後的更新記為 DEBUG」的說明，之後的更新記為 DEBUG；設 `EDGE_MATCHING_RESULT_LOG_ENABLED=1` 恢復每筆 INFO（不附說明）。訊息內容（camera、matches、version）與解析失敗、訂閱失敗的 WARNING 不變。
+- **健康摘要的格式與間隔（smart-workflow 0.2.1）：** 各段改以 ` | ` 分隔，開頭是 `M/N ok` 的總覽，列出異常的節點與 `等待 N`；`rate_per_s` 寫成 `12.0/s`，`duration_ms` 寫成 `45ms/輪`，其他 `_ms` metric 寫成 `名稱=數值ms`。全部節點正常時每 `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` 秒（預設 60）一行，有節點異常或 `waiting` 時照舊每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒（預設 5）一行。範例見 `docs/HEALTH.md`「Log」。以 `健康摘要：` 比對 log 的工具要改成新格式（開頭仍是 `健康摘要`）。
+- `EDGE_HEALTH_REPORT_INTERVAL_SEC` 的其他用途（`capture_age_ms_max` 的統計區間、推流的 debug log 間隔、觀察模式 CRITICAL 的重複間隔）不變；`/status` 與 metrics 不變。
+
 ## 未發布（環境變數的鍵清單與啟動時檢查）
 
 ### 新增

@@ -75,6 +75,42 @@ def test_exit_on_failure_is_passed_to_health_runtime(monkeypatch, started, exit_
     assert captured["summary_interval_s"] == 5.0
 
 
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, (5.0, 60.0)),
+        ({"EDGE_HEALTH_SUMMARY_INTERVAL_SEC": "0"}, (5.0, None)),
+        ({"EDGE_HEALTH_REPORT_INTERVAL_SEC": "10", "EDGE_HEALTH_SUMMARY_INTERVAL_SEC": "60"}, (10.0, 60.0)),
+        ({"EDGE_HEALTH_SUMMARY_INTERVAL_SEC": "5"}, (5.0, None)),
+        ({"EDGE_HEALTH_SUMMARY_INTERVAL_SEC": "3"}, (5.0, None)),
+        ({"EDGE_HEALTH_SUMMARY_INTERVAL_SEC": "20"}, (5.0, 20.0)),
+    ],
+)
+def test_summary_intervals_are_passed_to_health_runtime(monkeypatch, started, env, expected) -> None:
+    from edge.config import load_config
+
+    captured: dict = {}
+    real = health_bootstrap.HealthRuntime
+
+    def spy(monitor, **kwargs):
+        captured.update(kwargs)
+        return real(monitor, **kwargs)
+
+    monkeypatch.setattr(health_bootstrap, "HealthRuntime", spy)
+    for name in ("EDGE_HEALTH_REPORT_INTERVAL_SEC", "EDGE_HEALTH_SUMMARY_INTERVAL_SEC"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    loaded = load_config()
+    context = _context()
+    context.config.health_report_interval_seconds = loaded.health_report_interval_seconds
+    context.config.health_summary_interval_seconds = loaded.health_summary_interval_seconds
+
+    started.append(start_health_reporting(context, HealthSettings()))
+
+    assert (captured["summary_interval_s"], captured["summary_ok_interval_s"]) == expected
+
+
 def test_exit_fn_calls_replaceable_exit_process(monkeypatch, started) -> None:
     codes: list[int] = []
     monkeypatch.setattr(health_bootstrap, "_exit_process", codes.append)

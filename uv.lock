@@ -533,7 +533,7 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'test'" },
     { name = "pytest-mock", marker = "extra == 'test'" },
     { name = "smart-messaging-core", specifier = "==0.1.3" },
-    { name = "smart-workflow", git = "https://github.com/allenshie/smart-workflow.git?rev=903e561b7304764b6af985435fea38f5bac48884#903e561b7304764b6af985435fea38f5bac48884" },
+    { name = "smart-workflow", git = "https://github.com/allenshie/smart-workflow.git?rev=3d211114c594b55b4f919c6a772cdddf0d98761a#3d211114c594b55b4f919c6a772cdddf0d98761a" },
     { name = "ultralytics", marker = "extra == 'vision'", specifier = "==8.4.86" },
 ]
 
@@ -1741,8 +1741,8 @@ wheels = [
 
 [[package]]
 name = "smart-workflow"
-version = "0.2.0"
-source = { git = "https://github.com/allenshie/smart-workflow.git?rev=903e561b7304764b6af985435fea38f5bac48884#903e561b7304764b6af985435fea38f5bac48884" }
+version = "0.2.1"
+source = { git = "https://github.com/allenshie/smart-workflow.git?rev=3d211114c594b55b4f919c6a772cdddf0d98761a#3d211114c594b55b4f919c6a772cdddf0d98761a" }
 dependencies = [
     { name = "smart-health-record" },
 ]

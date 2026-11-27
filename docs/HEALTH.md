@@ -147,7 +147,14 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 ### Log
 
 - **狀態改變：** 由 smart_health 輸出，例如 `smart_health_record: node ingest-worker: ok -> unavailable (reason=no_new_frame)`。log 等級依新狀態決定，例如轉成 `unavailable` 為 WARNING、轉成 `degraded`／`waiting` 為 INFO。
-- **定期摘要：** 每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒一行 INFO，例如 `健康摘要：ingest-worker=ok rate_per_s=4.0；ingest=ok rate_per_s=4.0 duration_ms=0.0 read_failures=0 reconnects=0；…`。
+- **定期摘要：** 一行 INFO，全部節點正常（`ok` 或 `disabled`）時每 `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` 秒（預設 60）一行，有節點異常或還在 `waiting` 時每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒（預設 5）一行。從正常變成異常時，最多 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒後就會輸出；異常的當下另有上面的狀態改變 log。例如：
+
+  ```
+  健康摘要 | 6/6 ok | ingest-worker ok 12.0/s | ingest ok 12.0/s 0.1ms/輪 read_failures=0 reconnects=0 | infer ok 12.0/s 45ms/輪 detections=11 | stream ok 12.0/s 1.3ms/輪 ffmpeg_restarts=0 write_failures=0 | stream-output ok 12.0/s | publish ok 12.0/s 0.8ms/輪 capture_age=121ms capture_age_max=180ms published=1
+  健康摘要 | 0/6 ok，異常：ingest-worker、ingest，等待 4 | ingest-worker unavailable(no_new_frame) 0.0/s | ingest degraded(exception) 3.1/s 0.1ms/輪 read_failures=5 reconnects=2 | infer waiting(upstream_not_ready) 0.0/s 45ms/輪 detections=0 | …
+  ```
+
+  各段以 ` | ` 分隔。第二段是總覽：`M/N ok` 的 N 不含 `disabled` 的節點；`異常：` 列出不是 `ok`、`disabled`、`waiting` 的節點，`等待 N` 是 `waiting` 的節點數。每個節點一段 `<節點> <狀態>(<reason>)`，接著是 metrics：`/s` 為 `rate_per_s`，`ms/輪` 為 `duration_ms`（每輪多久），其他 `_ms` 結尾的 metric 去掉 `_ms` 寫成 `名稱=數值ms`（例如 `capture_age_ms_max` → `capture_age_max=180ms`），其餘依名稱排序寫成 `名稱=值`。格式由 smart-workflow 0.2.1 決定；`/status` 的 metrics 名稱不變。
 - **無法恢復：** `smart_workflow.health` 的 CRITICAL，例如 `判斷為無法恢復：reason=main_loop_stalled 節點=- 持續 30.5 秒，結束程式（代碼 70）`。
 
 ### 從 `/status` 與 log 判斷

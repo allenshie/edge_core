@@ -58,7 +58,7 @@ def test_key_counts_per_category() -> None:
         counts[spec.category] = counts.get(spec.category, 0) + 1
 
     assert counts["G"] == 5 and counts["H"] == 5
-    assert len(KEYS) == 118
+    assert len(KEYS) == 120
 
 
 def test_legacy_names_point_to_listed_keys() -> None:
@@ -143,6 +143,7 @@ CONFIG_GETTERS = {
     "EDGE_MATCHING_RESULT_ENABLED": lambda c: c.matching_result.enabled,
     "EDGE_MATCHING_RESULT_CHANNEL": lambda c: c.matching_result.channel,
     "EDGE_MATCHING_RESULT_RESOURCE_NAME": lambda c: c.matching_result.resource_name,
+    "EDGE_MATCHING_RESULT_LOG_ENABLED": lambda c: c.matching_result.log_enabled,
     "EDGE_FILE_LOOP": lambda c: c.ingestion.file.loop,
     "EDGE_CAMERA_DEVICE": lambda c: c.ingestion.camera.device,
     "EDGE_CAMERA_DROP_FRAMES": lambda c: c.ingestion.camera.drop_frames,
@@ -166,6 +167,7 @@ CONFIG_GETTERS = {
     "EDGE_POLL_INTERVAL": lambda c: c.poll_interval,
     "EDGE_RETRY_BACKOFF": lambda c: c.retry_backoff,
     "EDGE_HEALTH_REPORT_INTERVAL_SEC": lambda c: c.health_report_interval_seconds,
+    "EDGE_HEALTH_SUMMARY_INTERVAL_SEC": lambda c: c.health_summary_interval_seconds,
 }
 HEALTH_GETTERS = {
     "EDGE_HEALTH_ENABLED": lambda s: s.enabled,

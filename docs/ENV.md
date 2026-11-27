@@ -147,7 +147,8 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | --- | --- | --- |
 | `EDGE_HEALTH_ENABLED` | `1` | 總開關。`0` 時不建立 HealthMonitor、不啟動 StatusServer、不暖機、不送 systemd 通知，行為和導入前相同（systemd 需要搭配 `health-disabled.conf`，見 [DEPLOY_ORIN.md](DEPLOY_ORIN.md)）。 |
 | `EDGE_HEALTH_EXIT_ON_FAILURE` | `1` | `0` 為觀察模式：照常判斷並寫 CRITICAL log，但不結束程式。 |
-| `EDGE_HEALTH_REPORT_INTERVAL_SEC` | `5` | 健康回報定期摘要 log 的間隔秒數，也是 publish 的 `capture_age_ms_max` 的統計區間（見 [HEALTH.md](HEALTH.md#log)）。 |
+| `EDGE_HEALTH_REPORT_INTERVAL_SEC` | `5` | 健康回報定期摘要 log 的間隔秒數，也是 publish 的 `capture_age_ms_max` 的統計區間（見 [HEALTH.md](HEALTH.md#log)）。全部節點正常時摘要改用 `EDGE_HEALTH_SUMMARY_INTERVAL_SEC`。 |
+| `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` | `60` | 全部節點正常（`ok` 或 `disabled`）時定期摘要 log 的間隔秒數；有節點異常時改用 `EDGE_HEALTH_REPORT_INTERVAL_SEC`。設為 `0` 或不大於 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 時，一律每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒一行。 |
 | `EDGE_HEALTH_STATUS_HOST` | `127.0.0.1` | StatusServer 綁定位址；Orin 設 `0.0.0.0`，只開放內網。 |
 | `EDGE_HEALTH_STATUS_PORT` | *(未設定)* | 設定時啟動 StatusServer（`GET /status`）。cam01～cam06 用 18081～18086。綁定失敗時記 ERROR，程式繼續執行。 |
 | `EDGE_HEALTH_STALE_AFTER_SECONDS` | *(未設定)* | 覆寫主迴圈節點的 stale 門檻；未設定時為 `max(5, 3 × EDGE_POLL_INTERVAL, 11)`（11 為 `infer` 的 stuck 門檻 10 秒加 1），`EDGE_POLL_INTERVAL=0` 以 1 秒計算。 |
@@ -180,6 +181,7 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | `EDGE_EVENTS_BACKEND` | `http` | edge 推理事件 route backend；可設 `http` / `mqtt` / `none`。 |
 | `EDGE_EVENTS_CHANNEL` | `/edge/events`（backend=`http`）或 `edge/events`（backend=`mqtt`） | edge 推理事件 route channel。 |
 | `EDGE_MATCHING_RESULT_ENABLED` | `0` | 是否訂閱 matching broadcast；啟用後 `StreamingTask` 會改用研究模式 label（`g:x, l:y`）。 |
+| `EDGE_MATCHING_RESULT_LOG_ENABLED` | `0` | 收到 matching result 時是否每筆都記一行 INFO。`0` 時只有第一筆記 INFO，之後的更新記為 DEBUG；`1` 時每筆一行 INFO，matching 每秒更新一次的場域約每秒一行。 |
 | `EDGE_MATCHING_RESULT_CHANNEL` | `integration/matching` | matching result route channel；會依 `EDGE_APP_INBOUND_BACKEND` 正規化。 |
 | `EDGE_MATCHING_RESULT_RESOURCE_NAME` | `matching_result_snapshot` | matching snapshot 寫入 `TaskContext` 的 resource key。 |
 | `EDGE_HTTP_LISTEN_HOST` | `0.0.0.0` | 當 route backend=`http` 且需要接收 webhook subscribe 時，本地 HTTP listen host。 |

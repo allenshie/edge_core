@@ -136,6 +136,7 @@ _SPECS = (
     _k("EDGE_FORKLIFT_MIN_SCORE", "float", "F", "0.4"),
     _k("EDGE_FORKLIFT_SOURCE_TASKS", "str", "F", "detect_and_track"),
     _k("EDGE_HEALTH_STALE_AFTER_SECONDS", "float", "F"),  # 未設定時由 EDGE_POLL_INTERVAL 推算
+    _k("EDGE_HEALTH_SUMMARY_INTERVAL_SEC", "float", "F", "60"),
     _k("EDGE_INGESTION_MAX_STUCK_WORKERS", "int", "F", "3"),
     _k("EDGE_INGESTION_OPEN_TIMEOUT_SECONDS", "float", "F", "10"),
     _k("EDGE_INGESTION_READ_TIMEOUT_SECONDS", "float", "F", "15"),
@@ -143,6 +144,7 @@ _SPECS = (
     _k("EDGE_INGESTION_STALL_MIN_FRAMES", "int", "F", "5"),
     _k("EDGE_INGESTION_STALL_SECONDS", "float", "F", "20"),
     _k("EDGE_INGESTION_WORKER_STOP_TIMEOUT_SECONDS", "float", "F", "2"),
+    _k("EDGE_MATCHING_RESULT_LOG_ENABLED", "bool", "F", "0"),
     _k("EDGE_MODEL_DEVICE", "str", "F"),
     _k("EDGE_MODEL_DEVICE_FALLBACK", "str", "F", "cpu"),
     _k("EDGE_MODEL_NAME", "str", "F", "yolo11n"),

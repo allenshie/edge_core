@@ -18,6 +18,7 @@ CONFIG_BOOLS = {
     "EDGE_MQTT_AUTH_ENABLED": lambda c: c.mqtt.auth_enabled,
     "EDGE_PHASE_ENABLED": lambda c: c.phase_messaging.enabled,
     "EDGE_MATCHING_RESULT_ENABLED": lambda c: c.matching_result.enabled,
+    "EDGE_MATCHING_RESULT_LOG_ENABLED": lambda c: c.matching_result.log_enabled,
     "EDGE_FILE_LOOP": lambda c: c.ingestion.file.loop,
     "EDGE_STREAMING_ENABLED": lambda c: c.streaming.enabled,
     "EDGE_STREAMING_RECORD_ENABLED": lambda c: c.streaming.recording.enabled,
@@ -45,7 +46,7 @@ def _expected(name: str, expected: bool | None) -> bool:
     return _default(name) if expected is None else expected
 
 
-def test_config_reads_nine_bool_keys() -> None:
+def test_config_reads_ten_bool_keys() -> None:
     assert sorted(CONFIG_BOOLS) == sorted(n for n, s in KEYS.items() if s.type == "bool" and s.category not in {"E", "H"}
                                          and n not in HEALTH_BOOLS)
 
