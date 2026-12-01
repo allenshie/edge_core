@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `EDGE_CAMERA_ID` | `cam01` | 邊緣節點識別。 |
 | `EDGE_LOG_LEVEL` | `INFO` | Log 等級。 |
-| `MONITOR_ENDPOINT` | `http://localhost:9400` | 監控服務 endpoint。**已淘汰**：設定時啟動會記一次 WARNING（smart-workflow 0.2.0 的 `MonitoringClient`），請改用下方「健康」一節的 [smart_health 回報](#smart_health-回報)。 |
+| `MONITOR_ENDPOINT` | *(未設定)* | 監控服務 endpoint。**已淘汰**：設定時啟動會記一次 WARNING（smart-workflow 0.2.0 的 `MonitoringClient`），請改用下方「健康」一節的 [smart_health 回報](#smart_health-回報)。 |
 | `EDGE_MONITOR_SERVICE_NAME` | `edge-{EDGE_CAMERA_ID}` | 監控服務名稱。只和已淘汰的 `MONITOR_ENDPOINT` 一起使用。 |
 
 ## 取流設定
@@ -71,7 +71,7 @@
 | `EDGE_MODEL_DEVICE` | *(未設定)* | `cpu` / `cuda:0` 等。 |
 | `EDGE_MODEL_DEVICE_FALLBACK` | `cpu` | 指定 `cuda` 但無法使用時（沒有 torch、沒有 GPU、index 超出範圍）的處理：`cpu` 改用 CPU 並記 WARNING；`none` 直接拋 `ValueError`；其他值記 WARNING 後不指定 device，交給模型自行決定。 |
 | `EDGE_TRACKER_CONFIG` | `trackers/bytetrack.yaml` | Ultralytics tracker 設定。 |
-| `EDGE_SCHEDULE_PATH` | `schedule.json` | phase 排程檔。 |
+| `EDGE_SCHEDULE_PATH` | *(EDGE_RESOURCE_ROOT 下的 schedule.json)* | phase 排程檔。 |
 | `EDGE_MODELS_CONFIG` | `configs/models.yaml` | 模型共用設定檔路徑；`YoloDetectionModel` / `YoloPoseModel` 預設從此載入設定。 |
 | `EDGE_RESOURCE_ROOT` | *(執行目錄)* | 相對路徑解析根目錄。 |
 
@@ -96,8 +96,8 @@
 | `EDGE_STREAMING_URL` | *(空字串)* | 推流目標 URL（通常 RTMP）。 |
 | `EDGE_STREAMING_STRATEGY` | `cpu` | `cpu` (`libx264`) 或 `gpu` (`h264_nvenc`)。 |
 | `EDGE_STREAMING_FPS` | *(未設定)* | 推流輸出 FPS，與取流節奏獨立。 |
-| `EDGE_STREAMING_OUT_WIDTH` | `1280` | 串流輸出縮放寬；需與 `EDGE_STREAMING_OUT_HEIGHT` 同時設定才會生效。 |
-| `EDGE_STREAMING_OUT_HEIGHT` | `720` | 串流輸出縮放高；在 `_draw_detections()` 後先縮放，再送入 ffmpeg 編碼。 |
+| `EDGE_STREAMING_OUT_WIDTH` | *(未設定：不縮放)* | 串流輸出縮放寬；需與 `EDGE_STREAMING_OUT_HEIGHT` 同時設定才會生效。 |
+| `EDGE_STREAMING_OUT_HEIGHT` | *(未設定：不縮放)* | 串流輸出縮放高；在 `_draw_detections()` 後先縮放，再送入 ffmpeg 編碼。 |
 | `EDGE_STREAMING_QUEUE_SIZE` | `30` | streaming queue 長度。 |
 | `EDGE_STREAMING_IDLE_TIMEOUT` | `3` | 無幀超時秒數；超時會停流並關 ffmpeg。 |
 | `EDGE_STREAMING_RESTART_BACKOFF` | `1` | ffmpeg 重啟最小間隔秒數。 |

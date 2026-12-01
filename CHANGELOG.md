@@ -17,6 +17,10 @@
 - **健康摘要的格式與間隔（smart-workflow 0.2.1）：** 各段改以 ` | ` 分隔，開頭是 `M/N ok` 的總覽，列出異常的節點與 `等待 N`；`rate_per_s` 寫成 `12.0/s`，`duration_ms` 寫成 `45ms/輪`，其他 `_ms` metric 寫成 `名稱=數值ms`。全部節點正常時每 `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` 秒（預設 60）一行，有節點異常或 `waiting` 時照舊每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒（預設 5）一行。範例見 `docs/HEALTH.md`「Log」。以 `健康摘要：` 比對 log 的工具要改成新格式（開頭仍是 `健康摘要`）。
 - `EDGE_HEALTH_REPORT_INTERVAL_SEC` 的其他用途（`capture_age_ms_max` 的統計區間、推流的 debug log 間隔、觀察模式 CRITICAL 的重複間隔）不變；`/status` 與 metrics 不變。
 
+### 文件
+
+- 修正 `docs/ENV.md`、`docs/CONFIG.md`、`docs/STREAMING.md` 中和程式不一致的預設值（程式的預設值不變）：`EDGE_STREAMING_OUT_WIDTH`／`EDGE_STREAMING_OUT_HEIGHT`（未設定，不縮放）、`MONITOR_ENDPOINT`（未設定）、`EDGE_SCHEDULE_PATH`（`EDGE_RESOURCE_ROOT` 下的 `schedule.json`）、`EDGE_MODE_DEFAULT`（`working_stage_1`）、`EDGE_MODEL_PATH`、`EDGE_TRACKER_CONFIG`（`trackers/bytetrack.yaml`）、`EDGE_STREAMING_ENABLED`（`0`）。新增測試 `tests/unit/test_env_docs_defaults.py`，檢查 `docs/` 中「變數｜預設」表格的預設值和鍵清單一致。
+
 ## 未發布（環境變數的鍵清單與啟動時檢查）
 
 ### 新增

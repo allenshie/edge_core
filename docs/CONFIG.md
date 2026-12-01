@@ -51,12 +51,12 @@ EDGE_MATCHING_RESULT_RESOURCE_NAME=matching_result_snapshot
 |------|--------|------|
 | `EDGE_CAMERA_ID` | `cam01` | 邊緣節點對應的相機識別（整合端映射用）。|
 | `EDGE_MODEL_NAME` | `yolo11n` | 推理模型名稱（用於 log）。|
-| `EDGE_MODEL_PATH` | `yolo11n.pt` | Ultralytics YOLO 權重路徑，請先下載對應 `.pt` 放到可讀位置。|
+| `EDGE_MODEL_PATH` | `./A6_PN001_20250806_yolov12s-dec_v1.pt` | Ultralytics YOLO 權重路徑；實際部署請設成自己的權重路徑，並把對應的 `.pt` 放到可讀位置。|
 | `EDGE_MODEL_DEVICE` | *(自動)* | 指定 `cpu`、`cuda:0` 等裝置，留空由 Ultralytics 自動判斷。|
-| `EDGE_TRACKER_CONFIG` | *(未設定；預設使用 ByteTrack)* | Ultralytics tracker 設定檔，填 `botsort.yaml`/`bytetrack.yaml` 使用官方 cfg，或改成相對/絕對路徑指向自訂 YAML。|
+| `EDGE_TRACKER_CONFIG` | `trackers/bytetrack.yaml` | Ultralytics tracker 設定檔，填 `botsort.yaml`/`bytetrack.yaml` 使用官方 cfg，或改成相對/絕對路徑指向自訂 YAML。|
 | `INFERENCE_ENGINE_CLASS` | *(未設定)* | 指定自訂推理引擎類別（`package.module:Class`），需繼承 `BaseInferenceEngine`。|
 | `PUBLISH_ENGINE_CLASS` | *(未設定)* | 指定 `BasePublishEngine` 子類處理推論輸出。|
-| `EDGE_MODE_DEFAULT` | `working` | 未被整合端更新時的初始 mode。|
+| `EDGE_MODE_DEFAULT` | `working_stage_1` | 未被整合端更新時的初始 mode。|
 | `EDGE_APP_INBOUND_BACKEND` | `mqtt` | `phase` / `matching` 共享的 inbound backend。|
 | `EDGE_PHASE_ENABLED` / `EDGE_PHASE_CHANNEL` / `EDGE_PHASE_RESOURCE_NAME` | `1` / `integration/phase` / `edge_mode` | phase 更新 route 與 resource 設定。|
 | `EDGE_EVENTS_BACKEND` / `EDGE_EVENTS_CHANNEL` | `http` / `/edge/events` | edge 事件 publish route 設定。|
@@ -64,7 +64,7 @@ EDGE_MATCHING_RESULT_RESOURCE_NAME=matching_result_snapshot
 | `EDGE_MATCHING_RESULT_LOG_ENABLED` | `0` | 收到 matching result 時是否每筆都記一行 INFO；`0` 時只有第一筆記 INFO，之後記為 DEBUG。|
 | `EDGE_PUBLISH_ENABLED` | `1` | 是否啟用結果發布至外部整合端。|
 | `EDGE_STREAMING_FPS` | *(不設定)* | 串流輸出 FPS，與 ingestion 節奏分離。|
-| `EDGE_STREAMING_OUT_WIDTH` / `EDGE_STREAMING_OUT_HEIGHT` | `1280` / `720` | 串流輸出前縮放尺寸，兩者必須同時設定才會生效。|
+| `EDGE_STREAMING_OUT_WIDTH` / `EDGE_STREAMING_OUT_HEIGHT` | *(未設定：不縮放)* | 串流輸出前縮放尺寸，兩者必須同時設定才會生效。|
 | `EDGE_STREAMING_RECORD_ENABLED` | `0` | 是否將最終 streaming 畫面另外錄成 mp4。|
 | `EDGE_STREAMING_RECORD_OUTPUT_DIR` | `./recordings` | 錄影輸出目錄，會自動建立。|
 | `EDGE_STREAMING_RECORD_FILENAME_TEMPLATE` | `{camera_id}_{phase}_{start_dt:%Y%m%d_%H%M%S}.mp4` | 錄影檔名樣板，可用 `camera_id`、`phase`、`start_dt` 等欄位。|
@@ -89,7 +89,7 @@ EDGE_MATCHING_RESULT_RESOURCE_NAME=matching_result_snapshot
 | `EDGE_RTSP_RECONNECT` | `1` 秒 | RTSP 連線失敗後重新連線等待秒數。|
 | `EDGE_POLL_INTERVAL` | `5` 秒 | Workflow 迴圈等待秒數，也是 pipeline scheduler 的節拍控制。|
 | `INTEGRATION_API_BASE` | `http://localhost:9000` | 模擬整合端 API 伺服器。|
-| `MONITOR_ENDPOINT` | `http://localhost:9400` | monitoring sidecar base URL。**已淘汰**：設定時啟動會記一次 WARNING（smart-workflow 0.2.0 的 `MonitoringClient`），請改用健康回報（見 [ENV.md 的「smart_health 回報」](ENV.md#smart_health-回報)）。|
+| `MONITOR_ENDPOINT` | *(未設定)* | monitoring sidecar base URL。**已淘汰**：設定時啟動會記一次 WARNING（smart-workflow 0.2.0 的 `MonitoringClient`），請改用健康回報（見 [ENV.md 的「smart_health 回報」](ENV.md#smart_health-回報)）。|
 | `EDGE_MONITOR_SERVICE_NAME` | `edge-{EDGE_CAMERA_ID}` | 上報到 monitoring server 的服務名稱。只和已淘汰的 `MONITOR_ENDPOINT` 一起使用。|
 | `EDGE_LOG_LEVEL` | `INFO` | logging level，亦可透過 `LOG_LEVEL` 覆寫。|
 

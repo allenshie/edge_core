@@ -16,12 +16,12 @@
 
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
-| `EDGE_STREAMING_ENABLED` | `false` | 是否啟用串流輸出。程式會將 `true/false`、`1/0` 視為布林值；範例與模板建議維持 `true/false`。 |
+| `EDGE_STREAMING_ENABLED` | `0` | 是否啟用串流輸出。程式會將 `true/false`、`1/0` 視為布林值；範例與模板建議維持 `true/false`。 |
 | `EDGE_STREAMING_URL` | *(空字串)* | 推流目標 URL，通常為 RTMP endpoint。 |
 | `EDGE_STREAMING_STRATEGY` | `cpu` | 編碼策略：`cpu` 使用 `libx264`，`gpu` 使用 `h264_nvenc`。 |
 | `EDGE_STREAMING_FPS` | *(未設定)* | 推流輸出 FPS，與取流節奏獨立。 |
-| `EDGE_STREAMING_OUT_WIDTH` | `1280` | 串流輸出縮放寬。 |
-| `EDGE_STREAMING_OUT_HEIGHT` | `720` | 串流輸出縮放高。兩者必須同時設定才會生效。 |
+| `EDGE_STREAMING_OUT_WIDTH` | *(未設定：不縮放)* | 串流輸出縮放寬。 |
+| `EDGE_STREAMING_OUT_HEIGHT` | *(未設定：不縮放)* | 串流輸出縮放高。兩者必須同時設定才會生效。 |
 | `EDGE_STREAMING_QUEUE_SIZE` | `30` | 串流 queue 長度。 |
 | `EDGE_STREAMING_IDLE_TIMEOUT` | `3` | 無幀超時秒數；超時後會停流並關閉 FFmpeg。 |
 | `EDGE_STREAMING_RESTART_BACKOFF` | `1` | FFmpeg 重啟最小間隔秒數。 |
