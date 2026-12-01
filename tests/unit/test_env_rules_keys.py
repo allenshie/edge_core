@@ -57,7 +57,7 @@ def test_key_counts_per_category() -> None:
     for spec in KEYS.values():
         counts[spec.category] = counts.get(spec.category, 0) + 1
 
-    assert counts["G"] == 5 and counts["H"] == 5
+    assert counts["G"] == 4 and counts["H"] == 8
     assert len(KEYS) == 120
 
 

@@ -333,14 +333,8 @@ class EdgeConfig:
     health_summary_interval_seconds: float = field(
         default_factory=lambda: float(os.environ.get("EDGE_HEALTH_SUMMARY_INTERVAL_SEC", "60"))
     )
-    monitor_endpoint: str | None = field(default_factory=lambda: os.environ.get("MONITOR_ENDPOINT"))
-    monitor_service_name: str | None = field(
-        default_factory=lambda: os.environ.get("EDGE_MONITOR_SERVICE_NAME") or os.environ.get("MONITOR_SERVICE_NAME")
-    )
 
     def __post_init__(self) -> None:
-        if not self.monitor_service_name:
-            self.monitor_service_name = f"edge-{self.camera.camera_id}"
         self.phase_messaging.channel = _normalize_channel(
             self.app_inbound.backend,
             self.phase_messaging.channel,

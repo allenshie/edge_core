@@ -41,7 +41,6 @@ def test_env_templates_exist_and_share_the_same_contract() -> None:
 
     common = parsed[".env.example"]
     assert common["EDGE_CAMERA_ID"] == "camXX"
-    assert common["EDGE_MONITOR_SERVICE_NAME"] == "edge-camXX"
     assert common["EDGE_RTSP_URL"] == "rtsp://example.local/camXX"
     assert common["EDGE_FILE_PATH"] == "./data/samples/example_camXX.mp4"
     assert common["EDGE_STREAMING_URL"] == "rtmp://127.0.0.1:1935/live/camXX"
@@ -53,7 +52,6 @@ def test_camera_templates_only_change_camera_specific_values() -> None:
 
     shared_keys = [
         "EDGE_LOG_LEVEL",
-        "MONITOR_ENDPOINT",
         "EDGE_POLL_INTERVAL",
         "EDGE_RETRY_BACKOFF",
         "EDGE_MODELS_CONFIG",
@@ -92,7 +90,6 @@ def test_camera_templates_only_change_camera_specific_values() -> None:
 
     camera_specific_keys = [
         "EDGE_CAMERA_ID",
-        "EDGE_MONITOR_SERVICE_NAME",
         "EDGE_RTSP_URL",
         "EDGE_FILE_PATH",
         "EDGE_STREAMING_URL",
@@ -102,5 +99,3 @@ def test_camera_templates_only_change_camera_specific_values() -> None:
 
     assert cam01["EDGE_CAMERA_ID"] == "cam01"
     assert cam02["EDGE_CAMERA_ID"] == "cam02"
-    assert cam01["EDGE_MONITOR_SERVICE_NAME"] == "edge-cam01"
-    assert cam02["EDGE_MONITOR_SERVICE_NAME"] == "edge-cam02"

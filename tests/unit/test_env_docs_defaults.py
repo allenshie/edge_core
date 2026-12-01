@@ -23,7 +23,6 @@ NUMERIC_TYPES = {"int", "float", "port"}
 # 鍵清單的 default 是 None（由程式推算），但文件寫出實際會用的值；值必須和這裡相同。
 EXCEPTIONS = {
     "EDGE_VISUAL_DETECTION_COLOR": ("0,255,0", "未設定或格式不對時，程式的 fallback 是 (0, 255, 0)"),
-    "EDGE_MONITOR_SERVICE_NAME": ("edge-{EDGE_CAMERA_ID}", "未設定時由 EDGE_CAMERA_ID 推算"),
     "EDGE_EVENTS_CHANNEL": ("/edge/events", "依 EDGE_EVENTS_BACKEND 推算，http 時為 /edge/events"),
 }
 

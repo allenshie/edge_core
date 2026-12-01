@@ -252,18 +252,30 @@ def test_legacy_name_says_which_one_wins() -> None:
 
 
 def test_new_name_alone_does_not_warn() -> None:
-    assert check_env({**BASE, "EDGE_LOG_LEVEL": "DEBUG", "EDGE_MONITOR_SERVICE_NAME": "edge-x"}) == []
+    assert check_env({**BASE, "EDGE_LOG_LEVEL": "DEBUG", "EDGE_SCHEDULE_PATH": "a.json"}) == []
 
 
 # --- 殘留 ---
 
 @pytest.mark.parametrize("key", ["EDGE_MODE_SERVER_ENABLED", "EDGE_MODE_SERVER_PORT",
-                                 "EDGE_HEALTH_STALE_THRESHOLD_SEC", "EDGE_MQTT_ENABLED", "SMART_WAREHOUSE_ROOT"])
+                                 "EDGE_HEALTH_STALE_THRESHOLD_SEC", "EDGE_MQTT_ENABLED", "SMART_WAREHOUSE_ROOT",
+                                 "MONITOR_ENDPOINT", "EDGE_MONITOR_SERVICE_NAME", "MONITOR_SERVICE_NAME"])
 def test_removed_keys_warn(key: str) -> None:
     issues = check_env({**BASE, key: "1"})
 
     assert [(i.key, i.rule) for i in issues] == [(key, "removed")]
     assert "程式不再讀取" in issues[0].message
+
+
+def test_monitor_keys_each_warn_once_as_removed() -> None:
+    issues = check_env({**BASE, "MONITOR_ENDPOINT": "http://monitor.invalid:9400",
+                        "EDGE_MONITOR_SERVICE_NAME": "edge-x", "MONITOR_SERVICE_NAME": "edge-y"})
+
+    assert sorted((i.key, i.rule) for i in issues) == [
+        ("EDGE_MONITOR_SERVICE_NAME", "removed"),
+        ("MONITOR_ENDPOINT", "removed"),
+        ("MONITOR_SERVICE_NAME", "removed"),
+    ]
 
 
 # --- 不洩漏 ---

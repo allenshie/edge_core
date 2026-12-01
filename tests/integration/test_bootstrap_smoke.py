@@ -46,7 +46,6 @@ def test_bootstrap_smoke_uses_cam01_template(monkeypatch) -> None:
 
     config = EdgeConfig()
     assert config.camera.camera_id == "cam01"
-    assert config.monitor_service_name == "edge-cam01"
     assert config.streaming.url.endswith("cam01")
 
     context = build_context(config)

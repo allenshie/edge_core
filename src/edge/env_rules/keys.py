@@ -116,8 +116,6 @@ _SPECS = (
     _k("EDGE_HEALTH_SERVER_HOST", "str", "E", "0.0.0.0"),
     _k("EDGE_HEALTH_SERVER_PORT", "port", "E", "8081"),
     _k("EDGE_HEALTH_STARTUP_GRACE_SECONDS", "float", "E", "10"),
-    _k("EDGE_MONITOR_SERVICE_NAME", "str", "E"),  # 未設定時為 edge-{EDGE_CAMERA_ID}
-    _k("MONITOR_ENDPOINT", "str", "E"),
     _k("OMP_NUM_THREADS", "int", "E"),  # 程式不讀，由 systemd unit 或映像設定
     _k("OPENBLAS_NUM_THREADS", "int", "E"),  # 同上
     # F 調校
@@ -179,12 +177,14 @@ _SPECS = (
     _k("EDGE_DEMO_DEFAULT_PHASE", "str", "G", "working_stage_1", replaced_by="EDGE_MODE_DEFAULT"),
     _k("EDGE_DEMO_SCHEDULE_PATH", "str", "G", replaced_by="EDGE_SCHEDULE_PATH"),
     _k("LOG_LEVEL", "enum", "G", "INFO", choices=LOG_LEVELS, match="upper", replaced_by="EDGE_LOG_LEVEL"),
-    _k("MONITOR_SERVICE_NAME", "str", "G", replaced_by="EDGE_MONITOR_SERVICE_NAME"),
     # H 已移除：程式不再讀取
     _k("EDGE_HEALTH_STALE_THRESHOLD_SEC", "str", "H"),
     _k("EDGE_MODE_SERVER_ENABLED", "str", "H"),
     _k("EDGE_MODE_SERVER_PORT", "str", "H"),
+    _k("EDGE_MONITOR_SERVICE_NAME", "str", "H"),
     _k("EDGE_MQTT_ENABLED", "bool", "H", "0"),
+    _k("MONITOR_ENDPOINT", "str", "H"),
+    _k("MONITOR_SERVICE_NAME", "str", "H"),
     _k("SMART_WAREHOUSE_ROOT", "str", "H"),
 )
 

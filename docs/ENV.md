@@ -12,14 +12,12 @@
 
 **布林值的寫法：** `1`、`true`、`yes`、`on` 為開啟，`0`、`false`、`no`、`off` 為關閉（不分大小寫，前後空白不影響）。未設定或空白時用預設值；其他值也用預設值，啟動時會記警告（見[啟動時的檢查](#啟動時的檢查)）。
 
-## 基本資訊與監控
+## 基本資訊
 
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
 | `EDGE_CAMERA_ID` | `cam01` | 邊緣節點識別。 |
 | `EDGE_LOG_LEVEL` | `INFO` | Log 等級。 |
-| `MONITOR_ENDPOINT` | *(未設定)* | 監控服務 endpoint。**已淘汰**：設定時啟動會記一次 WARNING（smart-workflow 0.2.0 的 `MonitoringClient`），請改用下方「健康」一節的 [smart_health 回報](#smart_health-回報)。 |
-| `EDGE_MONITOR_SERVICE_NAME` | `edge-{EDGE_CAMERA_ID}` | 監控服務名稱。只和已淘汰的 `MONITOR_ENDPOINT` 一起使用。 |
 
 ## 取流設定
 
@@ -235,7 +233,6 @@ edge_core 不讀這兩個鍵，由函式庫讀取。外層專案的 systemd unit
 | 舊名 | 新名稱 |
 | --- | --- |
 | `LOG_LEVEL` | `EDGE_LOG_LEVEL` |
-| `MONITOR_SERVICE_NAME` | `EDGE_MONITOR_SERVICE_NAME` |
 | `EDGE_DEMO_DEFAULT` | `EDGE_MODE_DEFAULT` |
 | `EDGE_DEMO_DEFAULT_PHASE` | `EDGE_MODE_DEFAULT` |
 | `EDGE_DEMO_SCHEDULE_PATH` | `EDGE_SCHEDULE_PATH` |
@@ -251,6 +248,9 @@ edge_core 不讀這兩個鍵，由函式庫讀取。外層專案的 systemd unit
 | `EDGE_HEALTH_STALE_THRESHOLD_SEC` | 只給舊的健康摘要使用，隨健康摘要移除；主迴圈節點的 stale 門檻改用 `EDGE_HEALTH_STALE_AFTER_SECONDS`。 |
 | `EDGE_MQTT_ENABLED` | 沒有任何程式讀取這個設定；是否使用 MQTT 由 `EDGE_EVENTS_BACKEND`、`EDGE_APP_INBOUND_BACKEND` 決定。`MqttConfig.enabled` 欄位一併移除。 |
 | `SMART_WAREHOUSE_ROOT` | 只有 `edge/camera_registry.py` 讀取，這個模組沒有被使用，已刪除。 |
+| `MONITOR_ENDPOINT` | 健康狀態改由 smart_health 回報（見 [smart_health 回報](#smart_health-回報)），舊的 monitoring client 已淘汰。 |
+| `EDGE_MONITOR_SERVICE_NAME` | 同上。 |
+| `MONITOR_SERVICE_NAME` | 同上（`EDGE_MONITOR_SERVICE_NAME` 的舊名）。 |
 
 ## 啟動時的檢查
 

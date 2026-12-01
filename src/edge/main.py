@@ -60,10 +60,9 @@ def log_env_check(environ=None) -> None:
 
 def build_context(config: EdgeConfig) -> TaskContext:
     logger = logging.getLogger("edge")
-    monitor = MonitoringClient(
-        config.monitor_endpoint,
-        service_name=config.monitor_service_name,
-    )
+    # TaskContext 一定要有 monitor；健康狀態改由 smart_health 回報，不給 endpoint 時 client 不送任何資料，
+    # 也不會發出淘汰警告。
+    monitor = MonitoringClient(None)
     context = TaskContext(
         logger=logger,
         config=config,
