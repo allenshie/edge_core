@@ -53,6 +53,55 @@ pytest tests/integration
   - `EDGE_EVENTS_BACKEND=http`
   以確認 route-based messaging 配置正確。
 
+### 故障注入（手動驗證健康回報）
+
+`tests/fault_injection/` 提供替換用的 Engine 類別，旗標檔存在時製造故障，用來在實機或本機手動確認健康回報的燈號、無法恢復時以代碼 70 結束等行為（見 [HEALTH.md](HEALTH.md) 的「無法恢復時」）。旗標檔不存在時，行為和父類別相同。
+
+**只用於測試：** 正式程式碼沒有任何測試開關，只有用 `*_ENGINE_CLASS` 換成這些類別時才會製造故障。`tests/fault_injection/test_fault_injection.py` 隨 `pytest tests` 一起執行，只檢查這些類別本身，不會製造實際的故障。
+
+用法：
+
+1. 把 `edge_core/tests` 加進 `PYTHONPATH`。這些類別會 import `edge`，所以 `edge_core/src` 也要能 import（和平常執行相同）。
+2. 用環境變數換成要測的類別，只換要測的那一個即可：
+
+   | 環境變數 | 值 | 父類別 |
+   |---|---|---|
+   | `INGESTION_ENGINE_CLASS` | `fault_injection.ingestion:FaultRtspIngestionEngine` | `RtspIngestionEngine`（RTSP 取流，讀 `EDGE_RTSP_*`） |
+   | `INFERENCE_ENGINE_CLASS` | `fault_injection.inference:FaultInferenceEngine` | `ScheduledInferenceEngine`（排程推理） |
+   | `STREAMING_ENGINE_CLASS` | `fault_injection.streaming:FaultStreamingEngine` | `ShmStreamingEngine` |
+
+3. 設定 `FAULT_INJECTION_DIR`（預設 `/tmp/edge-faults`）並建立這個目錄。它不是 `EDGE_` 開頭，也不在鍵清單內，啟動時的檢查不會警告。
+4. 用 `touch` 建立旗標開始故障，用 `rm` 刪掉旗標解除。會阻塞的故障在開始與解除時，logger `fault_injection` 各記一行 WARNING（`injected fault <旗標>：開始阻塞`、`injected fault <旗標>：旗標已刪除，解除阻塞`）；拋出的例外訊息含 `injected fault`。
+
+```bash
+export PYTHONPATH="/path/to/edge_core/tests:${PYTHONPATH}"
+export INFERENCE_ENGINE_CLASS=fault_injection.inference:FaultInferenceEngine
+export FAULT_INJECTION_DIR=/tmp/edge-faults
+mkdir -p "$FAULT_INJECTION_DIR"
+# 啟動 edge 之後
+touch "$FAULT_INJECTION_DIR/infer_stuck"   # 開始故障
+rm "$FAULT_INJECTION_DIR/infer_stuck"      # 解除故障
+```
+
+旗標（預期結果以預設的正常模式為準：`EDGE_HEALTH_ENABLED=1`、`EDGE_HEALTH_EXIT_ON_FAILURE=1`）：
+
+| 旗標 | 類別 | 模擬什麼 | 預期的健康結果 |
+|---|---|---|---|
+| `startup_stuck` | `FaultInferenceEngine` | 啟動時暖機卡住，不會送出 `READY=1`。只在暖機時檢查，旗標要在啟動前建立；`EDGE_HEALTH_ENABLED=0` 時不暖機，不會生效。 | 啟動停在暖機，主迴圈不會開始；有啟用 probe server 時 `/startupz` 維持 503。啟動期間只判斷 fatal，程式不會自己結束，由 systemd 的 `TimeoutStartSec` 或 k8s 的 startupProbe 處理。刪除旗標後繼續啟動。 |
+| `infer_stuck` | `FaultInferenceEngine` | 推理卡住，`process()` 不返回。 | `infer` 10 秒後顯示 `stuck`，其他主迴圈節點顯示 `lane_blocked`；超過 `EDGE_HEALTH_LOOP_TIMEOUT_SECONDS` 判斷為 `main_loop_stalled`，以代碼 70 結束。在那之前刪除旗標，就繼續執行。 |
+| `infer_error` | `FaultInferenceEngine` | 一般的推理錯誤（`RuntimeError`，不是 CUDA 錯誤）。 | `infer` 記錄錯誤（`exception`），這一輪中斷，主迴圈退避後繼續。不判斷為無法恢復，不結束程式。刪除旗標後恢復。 |
+| `infer_cuda` | `FaultInferenceEngine` | CUDA context 損壞（訊息含 `illegal memory access`）。 | `infer` 記錄 fatal（`cuda_unrecoverable`），以代碼 70 結束。 |
+| `ingest_read_stuck` | `FaultRtspIngestionEngine` | 讀取卡在來源內，不理會 abort（例如解碼函式庫卡住、timeout 沒有生效）。 | supervisor 判斷沒有新畫面後換 worker，舊 worker 停不掉，列為卡住的 worker；新的 worker 也會卡住。累積到 `EDGE_INGESTION_MAX_STUCK_WORKERS` 個時 ingestion fatal，`ingest-worker` 記錄 fatal（`ingest_workers_stuck`），以代碼 70 結束。 |
+| `supervisor_crash` | `FaultRtspIngestionEngine` | supervisor 執行緒內非預期的例外（建立來源時拋出）。 | supervisor 結束，`ingest-worker` 判斷為 `background_dead`，以代碼 70 結束。只在 supervisor 建立來源時檢查（第一次取流、換 worker、重新連線）：取流正常時才建立旗標，要等到下一次建立來源才會發生。 |
+| `stream_write_stuck` | `FaultStreamingEngine` | 寫入推流輸出卡住。 | `stream-output` 10 秒後顯示 `stuck`；寫入超過 30 秒判斷為 `background_stuck`，以代碼 70 結束。主迴圈不受影響。在那之前刪除旗標，就繼續推流。 |
+| `stream_thread_crash` | `FaultStreamingEngine` | 推流輸出執行緒因未處理的例外結束。 | `stream-output` 判斷為 `background_dead`，以代碼 70 結束。 |
+
+注意：
+
+- 推流的兩個旗標需要推流已啟用（`EDGE_STREAMING_ENABLED=1`），而且目前時段要推流；不推流的時段不會寫入，輸出執行緒也不會結束。
+- 表中的秒數是判斷門檻，實際時間會再加上回報執行緒的判斷間隔。
+- 觀察模式（`EDGE_HEALTH_EXIT_ON_FAILURE=0`）只寫 CRITICAL log，不結束程式；`infer_cuda` 的 fatal 會保留到程式重啟，刪除旗標也不會恢復。`EDGE_HEALTH_ENABLED=0` 時沒有 smart_health 回報。見 [HEALTH.md](HEALTH.md) 的「無法恢復時」。
+
 ## CI 範圍
 
 CI 只保留可無 GPU / 無真實場域資源就能執行的檢查：

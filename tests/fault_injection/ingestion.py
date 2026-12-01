@@ -1,4 +1,7 @@
-"""取流 Engine 的故障：ingest_read_stuck（read() 不返回且不理會 abort）、supervisor_crash（_build_source 拋出）。"""
+"""取流 Engine 的故障：ingest_read_stuck（read() 不返回且不理會 abort）、supervisor_crash（_build_source 拋出）。
+
+以 RTSP 取流 Engine 為基礎。
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +13,10 @@ from .flags import block_while, is_set
 
 
 class StuckReadSource(FrameSource):
-    """包住真正的來源：旗標存在時 read() 一直阻塞，abort 只轉交給內部來源，不會解開阻塞（情境 11）。"""
+    """包住真正的來源：旗標存在時 read() 一直阻塞，abort 只轉交給內部來源，不會解開阻塞。
+
+    模擬卡在解碼函式庫內、timeout 也沒有生效的讀取：supervisor 停不掉這個 worker，會累計成卡住的 worker。
+    """
 
     def __init__(self, inner: FrameSource) -> None:
         super().__init__()
@@ -53,8 +59,8 @@ class StuckReadSource(FrameSource):
 class FaultRtspIngestionEngine(RtspIngestionEngine):
     def _build_source(self, config: Any) -> FrameSource:
         if is_set("supervisor_crash"):
-            # 在 supervisor 執行緒內拋出非預期的例外，supervisor 會結束。
-            raise RuntimeError("D1 fault: _build_source failed")
+            # 模擬 supervisor 執行緒內非預期的例外：supervisor 會結束。
+            raise RuntimeError("injected fault: _build_source failed")
         return StuckReadSource(super()._build_source(config))
 
 

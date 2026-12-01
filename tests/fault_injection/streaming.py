@@ -15,7 +15,7 @@ class _BlockingWriter:
         self._inner = inner
 
     def write_frame(self, frame: Any) -> None:
-        block_while("stream_write_stuck")  # 情境 10
+        block_while("stream_write_stuck")  # 寫入推流輸出卡住
         self._inner.write_frame(frame)
 
     def __getattr__(self, name: str) -> Any:
@@ -28,9 +28,9 @@ class FaultStreamingEngine(ShmStreamingEngine):
         self._ffmpeg = _BlockingWriter(self._ffmpeg)
 
     def _advance_output_deadline(self, now: float) -> None:
-        # 在 _output_loop 的 try 之外拋出，輸出執行緒會結束（情境 12）。
+        # 在 _output_loop 的 try 之外拋出，模擬輸出執行緒因未處理的例外而結束。
         if is_set("stream_thread_crash"):
-            raise RuntimeError("D1 fault: streaming output thread crash")
+            raise RuntimeError("injected fault: streaming output thread crash")
         super()._advance_output_deadline(now)
 
 

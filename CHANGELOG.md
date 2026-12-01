@@ -21,6 +21,10 @@
 
 - 修正 `docs/ENV.md`、`docs/CONFIG.md`、`docs/STREAMING.md` 中和程式不一致的預設值（程式的預設值不變）：`EDGE_STREAMING_OUT_WIDTH`／`EDGE_STREAMING_OUT_HEIGHT`（未設定，不縮放）、`MONITOR_ENDPOINT`（未設定）、`EDGE_SCHEDULE_PATH`（`EDGE_RESOURCE_ROOT` 下的 `schedule.json`）、`EDGE_MODE_DEFAULT`（`working_stage_1`）、`EDGE_MODEL_PATH`、`EDGE_TRACKER_CONFIG`（`trackers/bytetrack.yaml`）、`EDGE_STREAMING_ENABLED`（`0`）。新增測試 `tests/unit/test_env_docs_defaults.py`，檢查 `docs/` 中「變數｜預設」表格的預設值和鍵清單一致。
 
+### 測試
+
+- 故障注入類別（`tests/fault_injection/`）放旗標檔的目錄改由 `FAULT_INJECTION_DIR` 指定（預設 `/tmp/edge-faults`），舊名 `D1_FAULT_DIR` 不再讀取；例外與 log 訊息改為 `injected fault`。用法與各旗標的預期結果見 `docs/TESTING.md`「故障注入（手動驗證健康回報）」。
+
 ## 未發布（環境變數的鍵清單與啟動時檢查）
 
 ### 新增

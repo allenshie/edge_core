@@ -11,15 +11,15 @@ from .flags import block_while, is_set
 
 class FaultInferenceEngine(ScheduledInferenceEngine):
     def warmup(self) -> None:
-        block_while("startup_stuck")  # 情境 3：暖機卡住，不會送 READY=1
+        block_while("startup_stuck")  # 暖機卡住，不會送出 READY=1
         super().warmup()
 
     def process(self, frame: Any, *, phase: str | None = None, metadata: dict[str, Any] | None = None) -> InferenceOutcome:
-        if is_set("infer_cuda"):  # 情境 9
-            raise RuntimeError("CUDA error: an illegal memory access was encountered (D1 fault)")
-        if is_set("infer_error"):  # 情境 8：可恢復的錯誤
-            raise RuntimeError("D1 fault: recoverable inference error")
-        block_while("infer_stuck")  # 情境 7
+        if is_set("infer_cuda"):  # CUDA context 損壞，訊息要含 illegal memory access 才會判成無法恢復
+            raise RuntimeError("CUDA error: an illegal memory access was encountered (injected fault)")
+        if is_set("infer_error"):  # 一般的推理錯誤，可以恢復
+            raise RuntimeError("injected fault: recoverable inference error")
+        block_while("infer_stuck")  # 推理卡住，主迴圈停在這一輪
         return super().process(frame, phase=phase, metadata=metadata)
 
 

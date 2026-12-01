@@ -1,4 +1,4 @@
-"""D1 用的故障注入類別：旗標檔存在時才製造故障，不存在時行為和父類別相同。"""
+"""故障注入類別：旗標檔存在時才製造故障，不存在時行為和父類別相同。"""
 from __future__ import annotations
 
 import json
@@ -37,7 +37,7 @@ class EchoModel:
 
 @pytest.fixture
 def faults(tmp_path, monkeypatch):
-    monkeypatch.setenv("D1_FAULT_DIR", str(tmp_path))
+    monkeypatch.setenv("FAULT_INJECTION_DIR", str(tmp_path))
     return tmp_path
 
 
@@ -262,7 +262,7 @@ def test_supervisor_crash_flag_makes_build_source_raise(faults, monkeypatch) -> 
 
     assert isinstance(engine._build_source(config), StuckReadSource)
     (faults / "supervisor_crash").touch()
-    with pytest.raises(RuntimeError, match="D1 fault"):
+    with pytest.raises(RuntimeError, match="injected fault"):
         engine._build_source(config)
 
 
