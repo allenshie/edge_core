@@ -4,6 +4,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import torch
+from ultralytics.engine.model import Model as UltralyticsModel
+from ultralytics.trackers import register_tracker
+from ultralytics.trackers import track as ultralytics_track
+from ultralytics.trackers.track_tracker import TRACKTRACK
+from ultralytics.utils import callbacks as ultralytics_callbacks
 
 from edge.pipeline.tasks.inference.models import detection as detection_module
 from edge.pipeline.tasks.inference.models.detection import YoloDetectionModel
@@ -102,3 +108,57 @@ def test_invalid_track_reset_interval_is_rejected(monkeypatch, value) -> None:
             name="detect_and_track",
             config_loader=lambda _name: {"track_reset_interval_seconds": value},
         )
+
+
+def test_loaded_model_registers_callback_that_clears_raw_preds(monkeypatch) -> None:
+    _model, fake_model, _trackers = _make_model(monkeypatch, {"infer_mode": "track"})
+
+    fake_model.add_callback.assert_called_once()
+    event, callback = fake_model.add_callback.call_args.args
+    assert event == "on_predict_postprocess_end"
+
+    predictor = SimpleNamespace(_raw_preds=torch.zeros(1, 300, 6))
+    callback(predictor)
+    assert predictor._raw_preds is None
+
+    # 沒有 _raw_preds 的 predictor（例如非 TrackTrack 的 tracker）也不出錯。
+    callback(SimpleNamespace())
+
+
+class _CallbackOnlyYolo:
+    """只有 Ultralytics Model 的 callback 註冊行為，不載入權重。"""
+
+    add_callback = UltralyticsModel.add_callback
+
+    def __init__(self) -> None:
+        self.callbacks = ultralytics_callbacks.get_default_callbacks()
+
+
+def test_raw_preds_callback_runs_before_tracker_postprocess(monkeypatch) -> None:
+    fake_model = _CallbackOnlyYolo()
+    monkeypatch.setattr(YoloDetectionModel, "_load_model", lambda self: fake_model)
+    YoloDetectionModel(
+        name="detect_and_track",
+        weights_path="fake.engine",
+        config_loader=lambda _name: {"infer_mode": "track", "tracker": "tracktrack.yaml"},
+    )
+
+    # 第一次 track 時 Ultralytics 才註冊 tracker 的 callback（YOLO.track -> register_tracker）。
+    register_tracker(fake_model, persist=True)
+
+    callbacks = fake_model.callbacks["on_predict_postprocess_end"]
+    edge_index = callbacks.index(detection_module._clear_raw_preds)
+    tracker_indexes = [
+        idx
+        for idx, func in enumerate(callbacks)
+        if getattr(func, "func", None) is ultralytics_track.on_predict_postprocess_end
+    ]
+    assert len(tracker_indexes) == 1
+    assert edge_index < tracker_indexes[0]
+
+    # 依註冊順序執行到 tracker 之前，TrackTrack 拿不到 NMS 前的原始輸出，不會做寬鬆 NMS。
+    predictor = SimpleNamespace(_raw_preds=torch.zeros(1, 300, 6))
+    for func in callbacks[: tracker_indexes[0]]:
+        func(predictor)
+    assert predictor._raw_preds is None
+    assert TRACKTRACK.compute_frame_extras(predictor) is None

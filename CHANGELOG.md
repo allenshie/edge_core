@@ -17,6 +17,10 @@
 - **健康摘要的格式與間隔（smart-workflow 0.2.1）：** 各段改以 ` | ` 分隔，開頭是 `M/N ok` 的總覽，列出異常的節點與 `等待 N`；`rate_per_s` 寫成 `12.0/s`，`duration_ms` 寫成 `45ms/輪`，其他 `_ms` metric 寫成 `名稱=數值ms`。全部節點正常時每 `EDGE_HEALTH_SUMMARY_INTERVAL_SEC` 秒（預設 60）一行，有節點異常或 `waiting` 時照舊每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒（預設 5）一行。範例見 `docs/HEALTH.md`「Log」。以 `健康摘要：` 比對 log 的工具要改成新格式（開頭仍是 `健康摘要`）。
 - `EDGE_HEALTH_REPORT_INTERVAL_SEC` 的其他用途（`capture_age_ms_max` 的統計區間、推流的 debug log 間隔、觀察模式 CRITICAL 的重複間隔）不變；`/status` 與 metrics 不變。
 
+### 修正
+
+- **TensorRT engine 搭配 TrackTrack 每輪出錯：** `YoloDetectionModel` 載入模型後註冊 `on_predict_postprocess_end` callback，清掉 Ultralytics 保留的 NMS 前原始輸出，TrackTrack 不再用寬鬆 NMS 找回被丟掉的框（Ultralytics 8.4.86 在這段有 CPU／GPU 不一致的錯誤）。yolo26 的 `.pt`（end2end）原本就不執行這段，輸出不變；`weights_path` 指向 `.engine` 時追蹤行為和 `.pt` 相同。
+
 ### 移除
 
 - **`MONITOR_ENDPOINT`、`EDGE_MONITOR_SERVICE_NAME`、舊名 `MONITOR_SERVICE_NAME`：** 程式不再讀取。健康狀態已改由 smart_health 回報，舊的 monitoring client 已淘汰；`build_context()` 建立的 `MonitoringClient` 不帶 endpoint（`TaskContext` 仍需要 monitor），不送任何資料，也不會發出淘汰警告。這三個鍵仍設定時，啟動檢查會警告「程式不再讀取，可以刪除」，不影響執行（見 `docs/ENV.md`「已移除」）。請從 env 檔與 ConfigMap 刪除。

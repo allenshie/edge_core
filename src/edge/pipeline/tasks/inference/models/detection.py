@@ -12,6 +12,18 @@ from .yolo import BaseYoloModel
 LOGGER = logging.getLogger(__name__)
 
 
+def _clear_raw_preds(predictor: Any) -> None:
+    """清掉 Ultralytics predictor 保留的 NMS 前原始輸出，讓 TrackTrack 不做寬鬆 NMS 找回框。
+
+    TrackTrack 的 track-aware initialization 會保留 NMS 前的原始輸出，在
+    on_predict_postprocess_end 用較寬鬆的 NMS 找回被丟掉的框。yolo26 的 .pt（end2end）
+    原始輸出不是 Tensor，這段原本就不會執行；TensorRT engine 的原始輸出是 Tensor，會執行，
+    而 Ultralytics 8.4.86 在這段把寬鬆 NMS 的結果放在 CPU、正式結果在 GPU，比對 IoU 時出現
+    device 不一致的錯誤。一律清掉，讓 engine 和 .pt 的追蹤行為相同。
+    """
+    predictor._raw_preds = None
+
+
 class YoloDetectionModel(BaseYoloModel):
     """Reusable YOLO detection wrapper supporting predict or track mode."""
 
@@ -39,6 +51,10 @@ class YoloDetectionModel(BaseYoloModel):
         )
         self._last_track_reset_monotonic: float | None = None
         self._track_reset_count = 0
+        if self._model is not None:
+            # 要在第一次 track 之前註冊：Ultralytics 在第一次 track 才加上 tracker 的 callback，
+            # 同一事件的 callback 依加入順序執行，這樣清除會在 TrackTrack 讀取原始輸出之前。
+            self._model.add_callback("on_predict_postprocess_end", _clear_raw_preds)
 
     @staticmethod
     def _parse_track_reset_interval(value: Any) -> float:

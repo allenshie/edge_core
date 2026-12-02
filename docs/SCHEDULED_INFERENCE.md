@@ -73,6 +73,7 @@ my_edge_site/
 重點：
 - `model_class` 使用 `package.module:Class` 路徑。
 - `weights_path` 可省略；省略時模型會以 mock mode 初始化。
+- `weights_path` 也可以指向 TensorRT engine（`.engine`），engine 要在執行的主機上 export（和 GPU、TensorRT 版本綁定）。使用 `YoloDetectionModel` 時，TrackTrack 用寬鬆 NMS 找回被丟掉的框的功能一律不使用，和 `.pt` 相同。
 - `streaming.enabled` 會影響 `StreamingTask` 是否輸出可視化串流。
 
 補充說明：
