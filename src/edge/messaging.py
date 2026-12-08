@@ -110,6 +110,16 @@ def resolve_events_route(config: EdgeConfig) -> tuple[str, str] | None:
     return events_cfg.backend, events_cfg.channel
 
 
+def default_publish_has_no_events_route(config: EdgeConfig) -> bool:
+    """沒有設定 PUBLISH_ENGINE_CLASS，而且 EDGE_EVENTS_BACKEND=none：預設 engine 沒有地方送出事件。
+
+    自訂 engine 可能不依賴 events route，所以有設定 PUBLISH_ENGINE_CLASS 時回傳 False。
+    """
+    if getattr(config, "publish_engine_class", None):
+        return False
+    return resolve_events_route(config) is None
+
+
 def _validate_backend(kind: str, backend: str, allowed: set[str]) -> None:
     if backend in allowed:
         return

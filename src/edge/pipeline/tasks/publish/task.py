@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 import importlib
+import logging
 from typing import Sequence, Type
 
 from smart_workflow import BaseTask, TaskContext, TaskError, TaskResult
 
+from edge.messaging import default_publish_has_no_events_route
 from edge.pipeline.tasks._runtime import FrameTaskSupportMixin
+from edge.runtime.health_topology import events_external
 from edge.schema import FrameMeta
 
 from .capture_age import CaptureAgeWindow
 from .engine import BasePublishEngine, MessagingPublishEngine
+from .events_external import EventsExternalReporter
+
+LOGGER = logging.getLogger(__name__)
+EVENTS_BACKEND_NONE = "events_backend_none"
 
 
 class PublishResultTask(FrameTaskSupportMixin, BaseTask):
@@ -21,16 +28,24 @@ class PublishResultTask(FrameTaskSupportMixin, BaseTask):
         self._enabled = self._resolve_enabled(context)
         self._engine: BasePublishEngine | None = self._load_engine(context) if self._enabled else None
         self._capture_age = CaptureAgeWindow()
+        config = context.config if context is not None and self._enabled else None
+        self._events = EventsExternalReporter(events_external(config) if config is not None else None)
+        self._no_events_route = config is not None and default_publish_has_no_events_route(config)
+        if self._no_events_route:
+            LOGGER.info("EDGE_EVENTS_BACKEND=none：事件不會送出，publish 每輪跳過（節點顯示為停用）")
 
     def run(self, context: TaskContext) -> TaskResult:  # type: ignore[override]
         runtime = self._frame_runtime(context)
         frame_meta = runtime.frame_meta
         if not self._enabled:
             return self._handle_disabled(context, runtime, frame_meta)
+        connected = self._events.poll_connection(context)  # 每輪都讀，跳過的輪次也一樣
+        if self._no_events_route:
+            return self._handle_no_events_route(context, frame_meta)
         detections: Sequence = context.get_resource("inference_output") or []
         if runtime.is_new_frame is False:
             return self._handle_stale_frame(context, runtime, frame_meta)
-        return self._process_publish(context, runtime, detections, frame_meta)
+        return self._process_publish(context, runtime, detections, frame_meta, connected=connected)
 
     def _handle_disabled(self, context: TaskContext, runtime, frame_meta: FrameMeta | None) -> TaskResult:
         return self._skip_result(
@@ -42,6 +57,18 @@ class PublishResultTask(FrameTaskSupportMixin, BaseTask):
                 "publish_skip_reason": "publish_disabled",
             },
             payload={"published": 0, "status": None, "skipped": True, "reason": "publish_disabled"},
+        )
+
+    def _handle_no_events_route(self, context: TaskContext, frame_meta: FrameMeta | None) -> TaskResult:
+        return self._skip_result(
+            context,
+            frame_meta=frame_meta,
+            reason=EVENTS_BACKEND_NONE,
+            skipped_resources={
+                "publish_skipped": True,
+                "publish_skip_reason": EVENTS_BACKEND_NONE,
+            },
+            payload={"published": 0, "status": None, "skipped": True, "reason": EVENTS_BACKEND_NONE},
         )
 
     def _handle_stale_frame(self, context: TaskContext, runtime, frame_meta: FrameMeta | None) -> TaskResult:
@@ -62,6 +89,8 @@ class PublishResultTask(FrameTaskSupportMixin, BaseTask):
         runtime,
         detections: Sequence,
         frame_meta: FrameMeta | None,
+        *,
+        connected: bool | None = None,
     ) -> TaskResult:
         models_run = list(context.get_resource("inference_models_run") or [])
         models_reuse = list(context.get_resource("inference_models_reuse") or [])
@@ -76,9 +105,13 @@ class PublishResultTask(FrameTaskSupportMixin, BaseTask):
         self.set_metric("published", outcome.published)
         context.set_resource("publish_skipped", False)
         context.set_resource("publish_skip_reason", None)
+        self._events.record_outcome(context, outcome)
         result, reason, message = self._engine_result(outcome)
         if result == "success":
             self._set_capture_age_metrics(context, frame_meta)
+        elif result == "failed" and self._events.blames_external(connected):
+            # 對方的問題記在外部節點；publish 只呈現 edge 自己有沒有在做事。
+            result = "skipped"
         return self._build_task_result(
             {"published": outcome.published, "status": outcome.status},
             frame_meta,

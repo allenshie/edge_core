@@ -1,8 +1,8 @@
-"""Edge 的健康架構定義：節點、lane、上游與依賴（見 docs/HEALTH.md「節點」）。
+"""Edge 的健康架構定義：節點、lane、上游、依賴與外部節點（見 docs/HEALTH.md「節點」「外部節點」）。
 
 在程式啟動時、啟動任務之前建立。enabled 與依賴的 callable 從 context resource
 取得 Engine；Engine 還沒建立時 enabled 回傳 True、依賴回傳 None，任何例外也一樣處理，
-callable 不會阻塞。
+callable 不會阻塞。外部節點的狀態由 PublishResultTask 記錄。
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any, Callable, Mapping
 from smart_health_record import HealthMonitor
 from smart_workflow import TaskContext
 
-from edge.messaging import EDGE_EVENTS_ROUTE, MESSAGING_CLIENT_RESOURCE
+from edge.messaging import default_publish_has_no_events_route, resolve_events_route
 from edge.runtime.health_settings import HealthSettings
 
 LOGGER = logging.getLogger(__name__)
@@ -44,6 +44,32 @@ class NodeDefinition:
     stale_reason: str = "stale_success"
     startup_grace_s: float = STARTUP_GRACE_S
     error_window_s: float = ERROR_WINDOW_S
+    externals: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ExternalDefinition:
+    """外部節點。failure_threshold、error_window_s、startup_grace_s 使用函式庫的預設值，不設閒置探測。"""
+
+    external_id: str
+    label: str
+    kind: str
+    mode: str
+
+
+# 事件送出的對象，依 EDGE_EVENTS_BACKEND 決定（docs/HEALTH.md「外部節點」）。
+EVENTS_EXTERNALS = {
+    "mqtt": ExternalDefinition("mqtt", "MQTT broker", "mqtt", "connection"),
+    "http": ExternalDefinition("event-api", "Event API", "http", "request"),
+}
+
+
+def events_external(config: Any) -> ExternalDefinition | None:
+    """事件送出對象的外部節點；EDGE_PUBLISH_ENABLED=0 或 EDGE_EVENTS_BACKEND=none 時為 None。"""
+    if not bool(getattr(getattr(config, "publish", None), "enabled", True)):
+        return None
+    route = resolve_events_route(config)
+    return EVENTS_EXTERNALS.get(route[0]) if route is not None else None
 
 
 def derive_stale_after(
@@ -120,24 +146,21 @@ def _callables(context: TaskContext) -> dict[str, Callable[[], Any]]:
         engine = getattr(task, "engine", None)
         return None if engine is None else engine.sink_connected()
 
-    def messaging() -> bool | None:
-        client = context.get_resource(MESSAGING_CLIENT_RESOURCE)
-        if client is None:
-            return None
-        return client.is_connected(EDGE_EVENTS_ROUTE)
-
     return {
         "infer": _guard_enabled(infer_enabled),
         "stream": _guard_enabled(stream_enabled),
         "stream_sink": _guard_dependency(stream_sink),
-        "messaging": _guard_dependency(messaging),
     }
 
 
 def node_definitions(context: TaskContext, settings: HealthSettings) -> list[NodeDefinition]:
     config = context.config
     derived = derive_stale_after(getattr(config, "poll_interval", 0.0), settings.stale_after_override)
-    publish_enabled = bool(getattr(getattr(config, "publish", None), "enabled", True))
+    # 預設 engine 沒有地方送出事件時（EDGE_EVENTS_BACKEND=none），publish 每輪跳過，顯示為停用。
+    publish_enabled = bool(getattr(getattr(config, "publish", None), "enabled", True)) \
+        and not default_publish_has_no_events_route(config)
+    external = events_external(config)
+    publish_externals = (external.external_id,) if external is not None else ()
     fns = _callables(context)
     return [
         NodeDefinition("ingest-worker", "取流執行緒", "ingest-bg", stale_after_s=5.0, stuck_after_s=20.0,
@@ -151,9 +174,8 @@ def node_definitions(context: TaskContext, settings: HealthSettings) -> list[Nod
         NodeDefinition("stream-output", "推流輸出", "stream-bg", upstream=("stream",),
                        dependencies={"stream_sink": fns["stream_sink"]}, enabled=fns["stream"],
                        stale_after_s=5.0, stuck_after_s=10.0),
-        NodeDefinition("publish", "發布", "main", upstream=("infer",),
-                       dependencies={"messaging": fns["messaging"]}, enabled=publish_enabled,
-                       stale_after_s=derived, stuck_after_s=10.0),
+        NodeDefinition("publish", "發布", "main", upstream=("infer",), externals=publish_externals,
+                       enabled=publish_enabled, stale_after_s=derived, stuck_after_s=10.0),
     ]
 
 
@@ -167,6 +189,9 @@ def build_health_monitor(
     monitor = HealthMonitor(SERVICE, str(camera), wait_for_ready=True, clock=clock)
     for lane_id, label, sequential in LANES:
         monitor.add_lane(lane_id, label, sequential=sequential)
+    external = events_external(context.config)
+    if external is not None:
+        monitor.add_external(external.external_id, external.label, kind=external.kind, mode=external.mode)
     for node in node_definitions(context, settings):
         monitor.add_node(
             node.node_id,
@@ -180,8 +205,17 @@ def build_health_monitor(
             startup_grace_s=node.startup_grace_s,
             error_window_s=node.error_window_s,
             stale_reason=node.stale_reason,
+            externals=node.externals,
         )
     return monitor
 
 
-__all__ = ["NodeDefinition", "build_health_monitor", "derive_stale_after", "node_definitions"]
+__all__ = [
+    "EVENTS_EXTERNALS",
+    "ExternalDefinition",
+    "NodeDefinition",
+    "build_health_monitor",
+    "derive_stale_after",
+    "events_external",
+    "node_definitions",
+]

@@ -1,5 +1,29 @@
 # Changelog
 
+## 未發布（事件送出對象的外部節點，smart-health-record 0.2.0）
+
+### 依賴
+
+- smart-workflow 改為 `aed9c8df0e7b09566628b4dfa6e2ef9bf073a916`（tag `v0.2.2`，只把依賴改成 `smart-health-record>=0.2.0`，程式不變）；smart-health-record 0.1.1 → 0.2.0。其他套件不變。
+
+### 新增
+
+- **外部節點：** `/status` 多了 `externals`，代表事件送往的對象，依 `EDGE_EVENTS_BACKEND` 決定：`mqtt` 時為 `mqtt`（`MQTT broker`，連線型），`http` 時為 `event-api`（`Event API`，請求型），`none` 或 `EDGE_PUBLISH_ENABLED=0` 時不建立。`publish` 以 `externals` 宣告用到它。需要 Health App 0.4.0 以上才看得到；舊版 Health App 會忽略，不會出錯。見 `docs/HEALTH.md`「外部節點」。
+  - mqtt：`publish` 每一輪（包括跳過的輪次）讀一次連線狀態，改變時才記錄。
+  - http：每次發布記成功或失敗（reason `publish_failed`），metric `last_status` 為狀態碼或 `"failed"`。
+
+### 行為改變
+
+- **事件送出對象無法使用時，`publish` 不再轉紅：** 原本 broker 斷線時 `publish` 依 `messaging` 依賴轉紅（`dependency_unavailable`）。現在由外部節點轉紅，`publish` 顯示灰色 `waiting`（`external_unavailable`，`外部 mqtt 無法使用`）。`publish` 的 `messaging` 依賴移除。
+- **對方造成的發布失敗記為 skipped：** http 發布失敗，或 mqtt 發布失敗且這一輪讀到斷線時，`publish` 記為 skipped，失敗記在外部節點。mqtt 連線正常（或無法判斷）卻發布失敗時，照舊記為 failed（`publish_failed`）。
+- **`EDGE_EVENTS_BACKEND=none`：** 沒有設定 `PUBLISH_ENGINE_CLASS` 時，`publish` 不再呼叫 engine，每一輪記為 skipped（`events_backend_none`），`/status` 顯示為 `disabled`，啟動時寫一行 INFO。原本每一輪都有 `Unknown route` WARNING，`publish` 一直是 failed。有設定 `PUBLISH_ENGINE_CLASS` 時照常呼叫 engine。
+- 健康摘要 log 只列節點，不列外部節點（smart-workflow 0.2.2 照舊）。
+
+### 文件
+
+- `docs/HEALTH.md`：新增「外部節點」，改寫節點表、`/status` 範例、Metrics、「從 `/status` 與 log 判斷」與 MQTT broker 斷線的實測時間（broker 沒有回應但連線未關閉時約 15～30 秒，原本寫約 19 秒）。
+- `docs/ENV.md`、`docs/EXTENDING.md`：`DefaultPublishEngine` 一律 HTTP POST 到 `INTEGRATION_API_BASE` 加上 `/edge/events`，使用時 `EDGE_EVENTS_BACKEND` 請設為 `http`；修正自訂 publish engine 的方法簽名。
+
 ## 未發布（減少 log 噪音，smart-workflow 0.2.1）
 
 ### 依賴

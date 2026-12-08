@@ -8,8 +8,10 @@
 
 ### 自訂 Publish Engine
 
-- 撰寫繼承 `BasePublishEngine` 的類別，實作 `publish(context, detections)`
+- 撰寫繼承 `BasePublishEngine` 的類別，實作 `publish(detections, *, models_run, models_reuse, frame_meta)`，回傳 `PublishOutcome`
 - 在 `.env` 內設定 `PUBLISH_ENGINE_CLASS=package.module:Class`
+- 健康回報的外部節點仍依 `EDGE_EVENTS_BACKEND` 決定（見 [HEALTH.md 的「外部節點」](HEALTH.md#外部節點)）：`PublishOutcome.status` 為 `None` 時視為送出失敗，http 時記到外部節點 `event-api`。`EDGE_EVENTS_BACKEND` 請設成自訂 engine 實際送往的地方。
+- 內建的 `DefaultPublishEngine` 一律 HTTP POST 到 `INTEGRATION_API_BASE` 加上 `/edge/events`，不看 `EDGE_EVENTS_BACKEND`；使用時請把 `EDGE_EVENTS_BACKEND` 設為 `http`。
 
 ### Phase 控制
 

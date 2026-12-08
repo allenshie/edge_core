@@ -176,7 +176,7 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | `EDGE_PHASE_ENABLED` | `1` | 是否訂閱 phase 更新。關閉時 `ScheduledInferenceEngine` 會維持本地預設 mode。 |
 | `EDGE_PHASE_CHANNEL` | `integration/phase` | phase 更新 route channel；會依 `EDGE_APP_INBOUND_BACKEND` 正規化。 |
 | `EDGE_PHASE_RESOURCE_NAME` | `edge_mode` | phase/mode 寫入 `TaskContext` 的 resource key。 |
-| `EDGE_EVENTS_BACKEND` | `http` | edge 推理事件 route backend；可設 `http` / `mqtt` / `none`。 |
+| `EDGE_EVENTS_BACKEND` | `http` | edge 推理事件 route backend；可設 `http` / `mqtt` / `none`。也決定健康回報的外部節點（`mqtt` 或 `event-api`）；`none` 且沒有設定 `PUBLISH_ENGINE_CLASS` 時不送出事件，`publish` 每輪跳過、顯示為停用。見 [HEALTH.md 的「外部節點」](HEALTH.md#外部節點)。 |
 | `EDGE_EVENTS_CHANNEL` | `/edge/events`（backend=`http`）或 `edge/events`（backend=`mqtt`） | edge 推理事件 route channel。 |
 | `EDGE_MATCHING_RESULT_ENABLED` | `0` | 是否訂閱 matching broadcast；啟用後 `StreamingTask` 會改用研究模式 label（`g:x, l:y`）。 |
 | `EDGE_MATCHING_RESULT_LOG_ENABLED` | `0` | 收到 matching result 時是否每筆都記一行 INFO。`0` 時只有第一筆記 INFO，之後的更新記為 DEBUG；`1` 時每筆一行 INFO，matching 每秒更新一次的場域約每秒一行。 |
@@ -192,7 +192,7 @@ edge_core 對外提供兩種健康資訊，對象不同，各自設定：
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
 | `EDGE_PUBLISH_ENABLED` | `1` | 是否啟用結果發布至外部整合端。 |
-| `PUBLISH_ENGINE_CLASS` | *(未設定)* | 自訂發布引擎 class path。預設使用 `MessagingPublishEngine`。 |
+| `PUBLISH_ENGINE_CLASS` | *(未設定)* | 自訂發布引擎 class path。預設使用 `MessagingPublishEngine`（依 `EDGE_EVENTS_BACKEND` 送出）。`DefaultPublishEngine` 一律 HTTP POST 到 `INTEGRATION_API_BASE` 加上 `/edge/events`，使用時 `EDGE_EVENTS_BACKEND` 請設為 `http`。 |
 | `INTEGRATION_API_BASE` | `http://localhost:9000` | 整合端 API base URL。 |
 | `INTEGRATION_API_TIMEOUT` | `5` | API timeout 秒數。 |
 

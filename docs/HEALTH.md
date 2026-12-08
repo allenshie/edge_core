@@ -95,9 +95,67 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 | `infer` | `main` | `ingest` | — | 排程這個時段有推理 | 推算 | 10 秒 |
 | `stream` | `main` | `infer` | — | 推流已啟用，而且這個時段要推流 | 推算 | 5 秒 |
 | `stream-output` | `stream-bg` | `stream` | `stream_sink` | 同 `stream` | 5 秒 | 10 秒 |
-| `publish` | `main` | `infer` | `messaging` | `EDGE_PUBLISH_ENABLED` | 推算 | 10 秒 |
+| `publish` | `main` | `infer` | 外部節點 `mqtt` 或 `event-api`（見下方「外部節點」） | `EDGE_PUBLISH_ENABLED`，而且有地方送出事件（見下方「`EDGE_EVENTS_BACKEND=none`」） | 推算 | 10 秒 |
 
-「推算」為 `max(5, 3 × EDGE_POLL_INTERVAL, infer 的 stuck 門檻 + 1)`，預設為 11 秒（`main` 是 sequential lane，推理卡住時其他節點也沒有新的成功；門檻比 `infer` 的 10 秒長，才會由 `infer` 先轉紅），可用 `EDGE_HEALTH_STALE_AFTER_SECONDS` 覆寫。所有節點的啟動寬限與錯誤視窗都是 30 秒。沒有新畫面時，`ingest`、`infer`、`stream`、`publish` 記為 skipped（不算成功，持續沒有新畫面就會 stale）。metrics 見下方「Metrics」。
+「推算」為 `max(5, 3 × EDGE_POLL_INTERVAL, infer 的 stuck 門檻 + 1)`，預設為 11 秒（`main` 是 sequential lane，推理卡住時其他節點也沒有新的成功；門檻比 `infer` 的 10 秒長，才會由 `infer` 先轉紅），可用 `EDGE_HEALTH_STALE_AFTER_SECONDS` 覆寫。所有節點的啟動寬限與錯誤視窗都是 30 秒。沒有新畫面時，`ingest`、`infer`、`stream`、`publish` 記為 skipped（不算成功，持續沒有新畫面就會 stale）。事件送出對象無法使用而發布失敗時，`publish` 也記為 skipped（見下方「外部節點」）。metrics 見下方「Metrics」。
+
+### 外部節點
+
+外部節點代表**事件送往的對象**，從 edge 這一端記錄「能不能送到對方」，和 edge 自己的問題分開呈現（smart-health-record 0.2.0）。依 `EDGE_EVENTS_BACKEND` 決定：
+
+| 條件 | id | 名稱 | kind | 模式 |
+|---|---|---|---|---|
+| `EDGE_EVENTS_BACKEND=mqtt` | `mqtt` | `MQTT broker` | `mqtt` | 連線型（`connection`） |
+| `EDGE_EVENTS_BACKEND=http` | `event-api` | `Event API` | `http` | 請求型（`request`），不做閒置探測 |
+| `EDGE_EVENTS_BACKEND=none`，或 `EDGE_PUBLISH_ENABLED=0` | 不建立 | — | — | — |
+
+- `publish` 節點以 `externals` 宣告用到這個外部節點，不再有 `messaging` 依賴。
+- 連續失敗門檻 3 次、錯誤視窗 30 秒、啟動寬限 30 秒，都是 smart-health-record 的預設值。
+- 需要 Health App 0.4.0 以上才會在服務畫面的「外部」區看到外部節點。較舊的 Health App 會忽略這些欄位，不會出錯，只是看不到外部節點；`publish` 的燈號照下方的規則呈現。
+
+**狀態來源：**
+
+- **mqtt：** `publish` 每一輪讀一次 messaging client 的連線狀態（`is_connected`），沒有新畫面、跳過的輪次也讀。結果改變時才更新：連上為 `set_connected(True)`，斷線為 `set_connected(False, "disconnected")`，無法判斷時不更新。smart_messaging_core 沒有提供連線 callback，所以用每輪讀取的方式。
+- **http：** 依每次發布的結果記錄：有 HTTP 狀態時記成功，沒有時記失敗（reason `publish_failed`，`事件送出失敗`）。engine 分不出逾時、4xx、5xx，所以不細分 reason。metric `last_status` 為狀態碼，失敗時為 `"failed"`。
+- 讀取與記錄失敗都不會影響主迴圈。`EDGE_HEALTH_ENABLED=0` 時不記錄，`publish` 的結果仍照下表判斷。
+
+**`publish` 怎麼記錄：** 對方的問題記在外部節點，`publish` 只呈現 edge 自己有沒有在做事。
+
+| 情況 | 外部節點 | `publish` 節點 |
+|---|---|---|
+| 發布成功 | http：記成功；mqtt：依連線狀態 | success |
+| 發布失敗，http | 記失敗 | skipped，不算錯誤 |
+| 發布失敗，mqtt，而且這一輪讀到斷線 | `unavailable`（`disconnected`） | skipped |
+| 發布失敗，mqtt，而且連線正常（或無法判斷） | 不變 | failed，reason `publish_failed` |
+| engine 拋例外 | 不變 | 由 smart-workflow 記錯誤（`exception`） |
+| 沒有新畫面、停用發布 | mqtt 依連線狀態更新 | skipped，和原本相同 |
+
+**畫面：**
+
+- 對方無法使用時，外部節點轉紅；`publish` 顯示灰色 `waiting`，reason `external_unavailable`，說明為 `外部 mqtt 無法使用`（http 時為 `外部 event-api 無法使用`），不會另外轉紅。
+  - mqtt：讀到斷線就轉紅。
+  - http：連續 3 次發布失敗才轉紅，1～2 次為黃。
+- 對方恢復後，外部節點在錯誤視窗（30 秒）內為黃，之後轉綠；`publish` 在下一次發布成功後轉綠。
+
+**自訂 engine（`PUBLISH_ENGINE_CLASS`）：** 外部節點照樣依 `EDGE_EVENTS_BACKEND` 決定，記錄方式也相同。預設的 `MessagingPublishEngine` 依 `EDGE_EVENTS_BACKEND` 送出；`DefaultPublishEngine` 不看這個設定，一律 HTTP POST 到 `INTEGRATION_API_BASE` 加上 `/edge/events`，使用它時請把 `EDGE_EVENTS_BACKEND` 設為 `http`，外部節點才會和實際送往的地方一致。
+
+**`EDGE_EVENTS_BACKEND=none`：** 沒有設定 `PUBLISH_ENGINE_CLASS` 時，預設 engine 沒有地方送出事件：
+
+- `publish` 不呼叫 engine，每一輪記為 skipped，reason `events_backend_none`。
+- 啟動時寫一行 INFO：`EDGE_EVENTS_BACKEND=none：事件不會送出，publish 每輪跳過（節點顯示為停用）`。
+- `/status` 的 `publish` 顯示為 `disabled`，不會因為沒有成功紀錄而轉紅；不建立外部節點。
+- 有設定 `PUBLISH_ENGINE_CLASS` 時照常呼叫 engine（自訂 engine 可能不依賴 route），`publish` 照一般規則呈現。
+
+**已知限制：**
+
+- http 時 `last_status` 只會是 `200` 或 `"failed"`：預設 engine 不回傳實際的狀態碼。
+- mqtt 斷線期間，MQTT client（paho）可能把訊息放進佇列並回傳成功，所以 `publish` 可能記成 success。這時外部節點仍依連線狀態轉紅，`publish` 照樣顯示 `waiting`（`external_unavailable`）。
+- 對方恢復後、`publish` 下一次成功之前，`publish` 可能短暫依 stale 規則顯示紅燈。edge 每秒發布多次，幾乎看不到。
+
+**log：**
+
+- 外部節點的狀態改變由 smart_health 輸出，例如 `smart_health_record: external mqtt: ok -> unavailable (reason=disconnected)`。
+- 定期健康摘要只列節點，**不列外部節點**（smart-workflow 0.2.2 照舊）。對方無法使用時，摘要裡的 `publish` 為 `waiting(external_unavailable)`，計入 `等待 N`，摘要改成每 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 秒一行。
 
 ### 無法恢復時
 
@@ -122,14 +180,18 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 {"service": "edge", "instance": "cam01", "nodes": {
   "ingest": {"state": "ok", "reason": null, "metrics": {"duration_ms": 0.04, "rate_per_s": 4.0, "reconnects": 0, "read_failures": 0}},
   "publish": {"state": "ok", "reason": null, "metrics": {"published": 5, "capture_age_ms": 61.2, "capture_age_ms_max": 75.0}}
+}, "externals": {
+  "mqtt": {"state": "ok", "reason": null, "metrics": {"reconnects": 0, "disconnected_for_s": null}}
 }}
 ```
+
+`externals` 只在有外部節點時出現（見上方「外部節點」）。
 
 各節點的狀態可以用 Health App 集中查看：Health App 屬於 smart_health 專案（<https://github.com/allenshie/smart-health>），部署方式見該專案的 `docs/DEPLOY.md`；Health App 的 `targets.yaml` 列出各 Edge 的 `IP:port`（即這裡的 StatusServer）。
 
 ### Metrics
 
-在 `/status` 的 `nodes.<節點>.metrics`，定期摘要 log 也會列出。
+在 `/status` 的 `nodes.<節點>.metrics`，定期摘要 log 也會列出；外部節點在 `externals.<id>.metrics`，摘要 log 不列出。
 
 | 節點 | metric | 內容 |
 |---|---|---|
@@ -141,6 +203,9 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 | `publish` | `capture_age_ms`、`capture_age_ms_max` | 從讀到畫面到發布完成的時間，以及最近 `EDGE_HEALTH_REPORT_INTERVAL_SEC` 內的最大值。 |
 | `stream` | `ffmpeg_restarts` | 啟動以來推流 ffmpeg 因寫入失敗而重新啟動的次數。 |
 | `stream` | `write_failures` | 啟動以來寫入 ffmpeg 失敗的次數。 |
+| 外部 `mqtt` | `reconnects`、`disconnected_for_s` | 斷線後再連上的次數、目前斷線了幾秒（smart-health-record 自動產生）。 |
+| 外部 `event-api` | `consecutive_failures`、`last_success_age_s` | 目前的連續失敗次數、距離最後一次成功的秒數（smart-health-record 自動產生）。 |
+| 外部 `event-api` | `last_status` | 最近一次發布的 HTTP 狀態碼，失敗時為 `"failed"`。 |
 
 一般的警告與錯誤以各節點的錯誤視窗與燈號呈現；累計次數只有上表列出的計數器。
 
@@ -164,7 +229,7 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 | 相機斷線 | `ingest-worker` 轉紅（`no_new_frame`，約 5 秒）或 `degraded`（`open_failed`），下游顯示灰色 `upstream_not_ready`；`ingest.read_failures` 持續增加，恢復後 `reconnects` 加 1 | `IngestionWorker-N 結束（…），… 秒後重新連線`、`重新連線成功` |
 | 推理卡住 | `infer` 轉紅 `stuck`（10 秒），其他主迴圈節點顯示灰色 `lane_blocked`；stale 門檻 11 秒，不會比 `infer` 早轉紅 | 主迴圈超過 `EDGE_HEALTH_LOOP_TIMEOUT_SECONDS` 後 `main_loop_stalled` |
 | 推流目的地斷線 | `stream-output` 在紅（`dependency_unavailable`）黃（`write_failed`）之間切換（見下方「已知的燈號現象」），`stream.ffmpeg_restarts`、`write_failures` 增加 | `streaming write failed; restart ffmpeg` |
-| 訊息服務斷線 | `publish` 轉紅 `dependency_unavailable`；恢復後先黃（錯誤仍在 30 秒視窗內）再綠 | messaging client 的重連 log |
+| 事件送出對象無法使用 | 外部節點轉紅（mqtt：`disconnected`；http：`publish_failed`，連續 3 次），`publish` 顯示灰色 `external_unavailable`；恢復後外部節點先黃（錯誤仍在 30 秒視窗內）再綠，`publish` 在下一次發布成功後轉綠 | `external mqtt: ok -> unavailable`、messaging client 的重連 log |
 | fatal | 節點顯示 `fatal` 與原因（`cuda_unrecoverable`、`ingest_workers_stuck`） | `smart_workflow.health` 的 CRITICAL |
 
 ## 行為與實測參考
@@ -174,7 +239,7 @@ startupProbe 的總時限為 300 秒（`failureThreshold: 150` × `periodSeconds
 - **啟動：** 啟動到就緒約 4 秒。暖機每個模型一行，例如 `signal`、`unsignal` 兩個時段的 `detect_and_track` 各 873 ms、266 ms，總計約 1.1 秒。
 - **systemd 啟動期間：** systemd 在 `READY=1` 之前不計 watchdog（systemd 245），啟動期間只受 `TimeoutStartSec` 限制。
 - **相機斷線：** 約 7 秒 `ingest-worker` 轉紅。worker 以 1→2→4→8→16→30 秒退避重連，開啟失敗不會觸發 `background_stuck`。來源恢復後約 20～30 秒轉綠（退避加上等待關鍵畫面）。
-- **messaging 斷線：** TCP 關閉時 1 秒內 `publish` 轉紅；broker 沒有回應但連線未關閉時，約 19 秒（`EDGE_MQTT_KEEPALIVE=15`）。恢復後先黃再綠（30 秒錯誤視窗）。
+- **MQTT broker 斷線：** TCP 關閉時 1 秒內外部節點 `mqtt` 轉紅、`publish` 轉為 `waiting`；broker 沒有回應但連線未關閉時，約 15～30 秒（`EDGE_MQTT_KEEPALIVE=15` 的 1～2 倍，依最後一次收到 broker 資料的時間而定；本機實測約 25 秒）。broker 恢復後，MQTT client 依退避時間重連（1 秒起倍增，最長 30 秒；本機中斷 10 秒時約 6 秒後連上），外部節點先黃再綠（30 秒錯誤視窗），`publish` 在下一次發布成功後轉綠。
 - **推理卡住：** 約 11 秒 `infer` 轉紅 `stuck`，約 30 秒 `main_loop_stalled` 結束程式。
 - **整個程序凍結：** systemd watchdog（`WatchdogSec=10`）約 10 秒結束整個 control group（python 與 ffmpeg）並重啟。
 
